@@ -21,5 +21,6 @@ Tekst pracy i notatki robocze nie są w tym repo.
 
 ## Zasady
 
+- Zmiany trafiają do `main` przez pull request w Forgejo. Tekton sprawdza każdy z nich, a Flux wdraża dopiero `main` ([opis](docs/tekton.md)).
 - Sekrety tylko zaszyfrowane SOPS + age (`*.sops.yaml`, reguły w `.sops.yaml`). W klastrze odszyfrowuje je Flux. Klucza prywatnego age nie ma w repo.
 - `talosconfig` i `kubeconfig` są w `.gitignore`.
