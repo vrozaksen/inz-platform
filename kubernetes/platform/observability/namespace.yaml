@@ -1,0 +1,8 @@
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: observability
+  labels:
+    # node-exporter reads /proc, /sys and the disks of the host.
+    pod-security.kubernetes.io/enforce: privileged

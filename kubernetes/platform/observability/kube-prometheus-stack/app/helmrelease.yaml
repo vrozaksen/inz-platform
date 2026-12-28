@@ -1,0 +1,118 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: kube-prometheus-stack
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: kube-prometheus-stack
+  interval: 1h
+  install:
+    crds: CreateReplace
+  upgrade:
+    crds: CreateReplace
+  values:
+    cleanPrometheusOperatorObjectNames: true
+    # Nobody is on call here. Alerts are still visible in Grafana.
+    alertmanager:
+      enabled: false
+    # Talos serves these metrics only on localhost, and Cilium replaces kube-proxy.
+    kubeControllerManager:
+      enabled: false
+    kubeEtcd:
+      enabled: false
+    kubeScheduler:
+      enabled: false
+    kubeProxy:
+      enabled: false
+    prometheus:
+      # Use the token that the kubelet rotates, not a Secret with one that never expires.
+      serviceAccount:
+        createTokenSecret: false
+      controlPlaneScrapeClass:
+        enabled: true
+      prometheusSpec:
+        scrapeInterval: 15s  # pipelines are short, some take only 10 s
+        # Long enough to keep the measurements until the thesis is defended.
+        retention: 120d
+        retentionSize: 15GB
+        resources:
+          requests:
+            cpu: 100m
+            memory: 512Mi
+          limits:
+            memory: 2Gi
+        storageSpec:
+          volumeClaimTemplate:
+            spec:
+              accessModes: [ReadWriteOnce]
+              resources:
+                requests:
+                  storage: 20Gi
+      additionalServiceMonitors:
+        - name: tekton-pipelines
+          namespaceSelector:
+            matchNames: [tekton-pipelines]
+          selector:
+            matchLabels:
+              app: tekton-pipelines-controller
+          endpoints:
+            - port: http-metrics
+    prometheusOperator:
+      # The webhook only checks rules written by hand, and there are none.
+      admissionWebhooks:
+        enabled: false
+      tls:
+        enabled: false
+      resources:
+        requests:
+          cpu: 10m
+          memory: 64Mi
+        limits:
+          memory: 256Mi
+    kube-state-metrics:
+      fullnameOverride: kube-state-metrics
+      resources:
+        requests:
+          cpu: 10m
+          memory: 64Mi
+        limits:
+          memory: 256Mi
+    prometheus-node-exporter:
+      fullnameOverride: node-exporter
+      resources:
+        requests:
+          cpu: 10m
+          memory: 32Mi
+        limits:
+          memory: 128Mi
+    # No volume: data sources and dashboards come from ConfigMaps.
+    grafana:
+      fullnameOverride: grafana
+      admin:
+        existingSecret: grafana-admin
+        userKey: username
+        passwordKey: password
+      defaultDashboardsTimezone: browser
+      grafana.ini:
+        analytics:
+          check_for_updates: false
+          check_for_plugin_updates: false
+          reporting_enabled: false
+        server:
+          root_url: https://grafana.inz.vzkn.eu
+      resources:
+        requests:
+          cpu: 50m
+          memory: 256Mi
+        limits:
+          memory: 512Mi
+      # By default the sidecar may read every Secret in the cluster.
+      sidecar:
+        dashboards:
+          resource: configmap
+        datasources:
+          resource: configmap
+      testFramework:
+        enabled: false
