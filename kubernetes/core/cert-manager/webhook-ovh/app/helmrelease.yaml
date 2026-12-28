@@ -1,0 +1,32 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: cert-manager-webhook-ovh
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: cert-manager-webhook-ovh
+  interval: 1h
+  values:
+    groupName: acme.inz.vzkn.eu
+    # Let's Encrypt checks a TXT record in the OVH zone (DNS-01). The platform is not
+    # reachable from the internet, so the HTTP check would not work.
+    issuers:
+      - name: letsencrypt
+        create: true
+        kind: ClusterIssuer
+        acmeServerUrl: https://acme-v02.api.letsencrypt.org/directory
+        email: ""  # required by the chart; Let's Encrypt does not need it
+        ovhEndpointName: ovh-eu
+        ovhAuthenticationMethod: application
+        ovhAuthenticationRef:
+          applicationKeyRef:
+            name: ovh-credentials
+            key: applicationKey
+          applicationSecretRef:
+            name: ovh-credentials
+            key: applicationSecret
+          applicationConsumerKeyRef:
+            name: ovh-credentials
+            key: applicationConsumerKey

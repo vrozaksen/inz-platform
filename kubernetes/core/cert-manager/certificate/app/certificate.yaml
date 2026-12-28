@@ -1,0 +1,13 @@
+---
+# One certificate for all applications. It lives next to the Gateway, which reads its Secret.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: inz-vzkn-eu
+spec:
+  secretName: inz-vzkn-eu-tls
+  issuerRef:
+    kind: ClusterIssuer
+    name: letsencrypt
+  dnsNames:
+    - "*.inz.vzkn.eu"
