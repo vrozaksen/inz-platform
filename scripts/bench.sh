@@ -11,11 +11,10 @@ export LC_ALL=C  # a decimal point in $EPOCHREALTIME, whatever the system langua
 settle=35       # after a run: Prometheus has to read the final values
 idle_time=300   # before the series: how much CPU the node uses with no runs
 run_timeout=2400
-min_samples=3   # fewer memory samples than this say nothing about the peak
 prometheus=/api/v1/namespaces/observability/services/kube-prometheus-stack-prometheus:9090/proxy/api/v1
 columns=started,round,system,status,push_s,pod_created_s,pod_running_s,pod_done_s,total_s
 columns+=,download_s,unpack_s,configure_s,compile_s,test_s,overhead_s
-columns+=,mem_peak_mib,mem_samples,cpu_run_s,cpu_ci_s,pod,image
+columns+=,mem_peak_mib,cpu_job_s,cpu_run_s,cpu_ci_s,pod,image
 
 die() { echo "bench: $*" >&2; exit 1; }
 calc() { awk "BEGIN { printf \"%.${2:-2}f\", $1 }"; }
@@ -25,15 +24,6 @@ prom() {
     local query
     query=$(jq -rn --arg q "$1" '$q | @uri')
     kubectl get --raw "$prometheus/query?query=$query&time=$2" | jq -r '.data.result[0].value[1] // ""'
-}
-
-# Peak memory of the pod in MiB (empty for too few samples) and the number of samples.
-pod_memory() {
-    local query
-    query="container_memory_working_set_bytes{namespace=\"$1\",pod=\"$2\",container=\"\",image=\"\"}[$3s]"
-    kubectl get --raw "$prometheus/query?query=$(jq -rn --arg q "$query" '$q | @uri')&time=$4" |
-        jq -r --argjson min "$min_samples" '[.data.result[].values[][1] | tonumber | select(. > 0)]
-            | "\(if length >= $min then max / 1048576 | round else "" end),\(length)"'
 }
 
 # CPU seconds used by the whole node so far, and when Prometheus read them.
@@ -93,6 +83,9 @@ describe() {
         jq -r '.spec.template.spec | (.initContainers // []) + .containers | .[].image | "runner image: \(.)"'
 }
 
+# Number printed by the job as "name number unit".
+from_log() { awk -v name="$1" -v unit="$2" '$2 == name && $4 == unit { print $3; exit }' "$log.log"; }
+
 # Time of the first matching pod event, in seconds since the push.
 event_at() {
     local at
@@ -124,7 +117,7 @@ run_one() {
     from=$(node_cpu "$EPOCHSECONDS")
 
     t0=$EPOCHREALTIME
-    git push --quiet origin "$sha:refs/heads/$branch"
+    git push --quiet origin "$sha:refs/heads/$branch" 2>>"$log.err" || die "push failed, see $log.err"
     pushed=$EPOCHREALTIME
     branches+=("$branch")
     while :; do
@@ -152,16 +145,15 @@ run_one() {
     # shellcheck disable=SC2016
     row+=,$(event_at 1),$(event_at '$4 == "Running"'),$(event_at "$finished"),$total
     for phase in download unpack configure compile test; do
-        value=$(awk -v phase="$phase" '$2 == phase && $4 == "s" { print $3; exit }' "$log.log")
+        value=$(from_log "$phase" s)
         row+=,$value
         work=$(calc "$work + ${value:-0}")
     done
     [ "$work" = 0.00 ] || overhead=$(calc "$total - $work")
-    row+=,$overhead
+    row+=,$overhead,$(from_log job_memory MiB),$(from_log job_cpu s)
 
     to=$(node_cpu "$EPOCHSECONDS")
     end=${to#* }
-    row+=,$(pod_memory "$namespace" "$pod" "$(calc "$end - $t0" 0)" "$end")
     row+=,$(calc "(${to% *} - ${from% *}) - $idle_cpu * (${to#* } - ${from#* })" 1)
     value="sum(container_cpu_usage_seconds_total{$controllers,container!=\"\"})"
     row+=,$(calc "$(prom "$value" "$end") - $(prom "$value" "$t0")")

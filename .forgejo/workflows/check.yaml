@@ -26,3 +26,4 @@ jobs:
           mise trust --quiet
           mise install --quiet
           mise exec -- just check
+          ./scripts/usage.sh

@@ -31,11 +31,11 @@ Czasy są w sekundach od początku `git push` i pochodzą z jednego zegara, komp
 |---|---|
 | `push_s` | koniec `git push` |
 | `pod_created_s`, `pod_running_s` | pod powstał, pod działa |
-| `pod_done_s` | koniec pracy: w Tektonie pod ma stan `Succeeded` lub `Failed`, w Actions wtyczka zaczyna go usuwać |
+| `pod_done_s` | koniec pracy: w Tektonie pod ma stan `Succeeded` lub `Failed`, w Actions wtyczka zaczyna go usuwać. W Tektonie bywa później niż `total_s`, bo Tekton patrzy na kroki, a stan poda zmienia się po nich |
 | `total_s` | wynik widoczny w Forgejo jako status commita, tak samo dla obu systemów |
 | `download_s` ... `test_s` | fazy kompilacji, które podaje `scripts/build-cpython.sh` |
 | `overhead_s` | `total_s` minus suma faz, czyli wszystko poza samą kompilacją |
-| `mem_peak_mib`, `mem_samples` | największa zmierzona pamięć poda i liczba próbek |
+| `mem_peak_mib`, `cpu_job_s` | szczyt pamięci i sekundy procesora kontenera z pracą, według liczników jądra ([`scripts/usage.sh`](../scripts/usage.sh)) |
 | `cpu_run_s` | sekundy procesora całego węzła w czasie uruchomienia, po odjęciu zużycia bez uruchomień |
 | `cpu_ci_s` | sekundy procesora samego systemu CI: kontrolery Tektona albo runner |
 
@@ -44,10 +44,13 @@ Obok CSV zostają surowe dane: zdarzenia podów (`.pods`), logi (`.log`) oraz we
 ## Ograniczenia
 
 - Status commita jest odpytywany co pół sekundy, więc `total_s` ma dokładność około 0,5 s.
-- Prometheus odczytuje pamięć co 10 s i krótki szczyt może mu umknąć. Przy mniej niż 3 próbkach
-  `mem_peak_mib` zostaje puste. Tak jest w `check`, który trwa za krótko.
+- Czas pobierania kodu CPythona zależy od sieci i potrafi zmienić `total_s` o kilkanaście sekund.
+  Systemy lepiej porównywać po `overhead_s`, który go nie zawiera.
+- `mem_peak_mib` obejmuje też pliki trzymane przez jądro w pamięci podręcznej, więc jest wyższy niż pamięć samych
+  procesów. Wartości z Prometheusa się tu nie nadają: odczyt co 10 s mija krótkie szczyty.
 - `cpu_run_s` obejmuje wszystko, co działa na węźle. Dla `check` różnica jest bliska wahaniom tła
   i nie nadaje się do porównania.
 - `cpu_ci_s` nie zawiera pracy Forgejo, które obsługuje oba systemy, a w Actions dodatkowo kolejkę i logi.
-- W Tektonie każdy krok to osobny kontener, w Actions wszystkie działają w jednym.
+- W Tektonie każdy krok to osobny kontener, w Actions wszystkie działają w jednym. Dlatego `mem_peak_mib`
+  i `cpu_job_s` w Actions obejmują też klonowanie repo, a w Tektonie nie.
 - Wyniki dotyczą jednego węzła i pojedynczych uruchomień, nie wielu naraz.

@@ -67,4 +67,6 @@ spec:
                   value: "4"
               script: |
                 #!/usr/bin/env bash
-                exec ./scripts/build-cpython.sh
+                set -euo pipefail
+                ./scripts/build-cpython.sh
+                ./scripts/usage.sh

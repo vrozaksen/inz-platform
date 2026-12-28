@@ -67,3 +67,4 @@ spec:
                 mise trust --quiet
                 mise install --quiet  # only what .mise.toml changed since the image
                 mise exec -- just check
+                ./scripts/usage.sh

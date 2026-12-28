@@ -25,4 +25,6 @@ jobs:
       - name: build
         env:
           JOBS: "4"
-        run: ./scripts/build-cpython.sh
+        run: |
+          ./scripts/build-cpython.sh
+          ./scripts/usage.sh
