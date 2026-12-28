@@ -4,3 +4,4 @@ kind: Kustomization
 resources:
   - ./gateway-api/ks.yaml
   - ./cilium/ks.yaml
+  - ./metrics-server/ks.yaml
