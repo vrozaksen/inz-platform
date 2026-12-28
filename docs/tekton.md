@@ -133,6 +133,9 @@ z pliku [`images/tools/Containerfile`](../images/tools/Containerfile). Wersje na
 
 - **Po co własny obraz:** bez niego każde sprawdzenie PR pobiera kilkanaście narzędzi i weryfikuje ich podpisy.
   Gdy serwer podpisów nie odpowiada, sprawdzenie kończy się błędem. Tu weryfikacja odbywa się raz, przy budowie.
+- **Gdzie jest używany:** w [`.tekton/check.yaml`](../.tekton/check.yaml) i w podzie `mise` Forgejo runnera,
+  przypięty po digeście. Po zmianie `.mise.toml` sprawdzenia nadal działają, bo `mise install` dociąga brakujące
+  wersje. Nowy digest wpisuje się w obu miejscach osobnym PR, gdy obraz jest już w rejestrze.
 - **Dlaczego kaniko:** buduje obraz wewnątrz zwykłego kontenera. Buildah potrzebuje przestrzeni nazw użytkownika
   albo poda `privileged`, a Talos domyślnie blokuje jedno i drugie. Oryginalne kaniko od Google jest porzucone,
   używany jest utrzymywany fork `osscontainertools/kaniko`, przypięty po digeście.

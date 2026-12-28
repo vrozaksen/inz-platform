@@ -35,7 +35,7 @@ spec:
             - name: source
               emptyDir: {}
           stepTemplate:
-            image: docker.io/jdxcode/mise:2026.12.20-debian
+            image: git.inz.vzkn.eu/tekton/tools:5890ef7d2e0b6cb5d42b314dd7ca3117478ff94c@sha256:d2cb5714bfad17ea6302ba3ef8be396c39a8ae0abe5c623d5bbdf5fb1bf6b79e
             workingDir: /source
             volumeMounts:
               - name: source
@@ -63,5 +63,5 @@ spec:
                 #!/usr/bin/env bash
                 set -euo pipefail
                 mise trust --quiet
-                mise install --quiet
+                mise install --quiet  # only what .mise.toml changed since the image
                 mise exec -- just check

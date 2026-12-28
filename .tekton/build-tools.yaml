@@ -86,7 +86,6 @@ spec:
                 - --context=dir:///source
                 - --dockerfile=images/tools/Containerfile
                 - --destination=git.inz.vzkn.eu/tekton/tools:$(params.revision)
-                - --insecure-registry=git.inz.vzkn.eu  # HTTP until cert-manager is in place
                 - --no-push=$(params.no-push)
                 - --image-name-with-digest-file=$(results.IMAGES.path)
               volumeMounts:
