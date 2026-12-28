@@ -41,6 +41,8 @@ spec:
         timeout: 1h
         shutdown_timeout: 3m
     # Same images and resources as the pipelines in .tekton/.
+    # The main container ignores SIGTERM, so without a short grace period a finished
+    # job would hold its CPU for another 30 s and delay the next one.
     podSpecs:
       podspec-mise.yaml: |
         automountServiceAccountToken: false
@@ -54,6 +56,7 @@ spec:
               limits:
                 memory: 2Gi
         restartPolicy: Never
+        terminationGracePeriodSeconds: 1
       podspec-gcc.yaml: |
         automountServiceAccountToken: false
         containers:
@@ -67,3 +70,4 @@ spec:
                 cpu: "4"
                 memory: 2Gi
         restartPolicy: Never
+        terminationGracePeriodSeconds: 1
