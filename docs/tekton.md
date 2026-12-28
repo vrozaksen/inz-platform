@@ -103,6 +103,23 @@ Wartość z zewnątrz, np. nazwa gałęzi, nie zostanie wtedy wykonana jako pole
 Podział na zadania ma sens, gdy mają działać równolegle albo potrzebują innych zasobów.
 Każde dodatkowe zadanie to kolejny pod do uruchomienia.
 
+## Pipeline do pomiarów
+
+[`.tekton/build-cpython.yaml`](../.tekton/build-cpython.yaml) kompiluje CPythona i mocno obciąża procesor,
+w przeciwieństwie do krótkiego `check`. Uruchamia go push na gałąź `bench/tekton/<nazwa>`, a każda gałąź to jedno
+uruchomienie:
+
+```
+git push origin main:refs/heads/bench/tekton/1
+```
+
+- Cała praca jest w [`scripts/build-cpython.sh`](../scripts/build-cpython.sh), nie w pipelinie. Ten sam skrypt
+  może uruchomić inny system CI, więc porównanie dotyczy systemów, a nie różnic w poleceniach.
+- Wersja CPythona, jej suma kontrolna i obraz są stałe. Skrypt podaje czas każdej fazy osobno, dzięki czemu
+  pobieranie z sieci da się oddzielić od kompilacji.
+- `requests` równe `limits` dają każdemu uruchomieniu te same 4 rdzenie. Na węźle mieszczą się dwa naraz,
+  kolejne czekają jako `Pending`, więc widać też zachowanie kolejki.
+
 ## Nowe repo
 
 1. W Forgejo dać kontu `tekton` prawo zapisu do repo.

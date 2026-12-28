@@ -1,0 +1,70 @@
+---
+# CPU-heavy workload for the measurements. Starts only on a push to bench/tekton/*,
+# so ordinary pull requests do not wait for it. Every pushed branch is one run.
+apiVersion: tekton.dev/v1
+kind: PipelineRun
+metadata:
+  name: build-cpython
+  annotations:
+    pipelinesascode.tekton.dev/on-event: "[push]"
+    pipelinesascode.tekton.dev/on-target-branch: "[refs/heads/bench/tekton/*]"
+spec:
+  params:
+    - name: url
+      value: "{{ repo_url }}"
+    - name: revision
+      value: "{{ revision }}"
+  timeouts:
+    pipeline: 30m  # includes waiting for free CPU
+  pipelineSpec:
+    params:
+      - name: url
+      - name: revision
+    tasks:
+      - name: build
+        params:
+          - name: url
+            value: $(params.url)
+          - name: revision
+            value: $(params.revision)
+        taskSpec:
+          params:
+            - name: url
+            - name: revision
+          volumes:
+            - name: source
+              emptyDir: {}
+          stepTemplate:
+            image: docker.io/library/gcc:16.2.0-trixie@sha256:e2338072078aed0635b9e06de17d9fe2692adbd6d86515523e9f7cb635dc2e34
+            workingDir: /source
+            volumeMounts:
+              - name: source
+                mountPath: /source
+          steps:
+            - name: clone
+              env:
+                - name: URL
+                  value: $(params.url)
+                - name: REVISION
+                  value: $(params.revision)
+              script: |
+                #!/usr/bin/env bash
+                set -euo pipefail
+                git clone --quiet "$URL" .
+                git checkout --quiet "$REVISION"
+            - name: build
+              # Requests equal limits, so every run gets the same CPU. The node fits
+              # two runs at once, the next one waits as Pending.
+              computeResources:
+                requests:
+                  cpu: "4"
+                  memory: 2Gi
+                limits:
+                  cpu: "4"
+                  memory: 2Gi
+              env:
+                - name: JOBS
+                  value: "4"
+              script: |
+                #!/usr/bin/env bash
+                exec ./scripts/build-cpython.sh
