@@ -25,6 +25,7 @@ metadata:
 spec:
   dependsOn:
     - name: cilium
+    - name: certificate  # the Gateway needs its Secret
   interval: 1h
   path: ./kubernetes/core/kube-system/cilium/config
   prune: true

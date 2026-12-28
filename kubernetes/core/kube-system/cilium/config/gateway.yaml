@@ -10,10 +10,20 @@ spec:
     - type: IPAddress
       value: 10.50.0.11
   listeners:
-    - name: http
+    - name: http  # only redirects to https, see redirect.yaml
       protocol: HTTP
       port: 80
       hostname: "*.inz.vzkn.eu"
+      allowedRoutes:
+        namespaces:
+          from: Same
+    - name: https
+      protocol: HTTPS
+      port: 443
+      hostname: "*.inz.vzkn.eu"
+      tls:
+        certificateRefs:
+          - name: inz-vzkn-eu-tls
       allowedRoutes:
         namespaces:
           from: All

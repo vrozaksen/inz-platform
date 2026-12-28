@@ -14,6 +14,9 @@ Certificate → cert-manager → wtyczka OVH → rekord TXT w strefie vzkn.eu
 - **Dlaczego publiczny resolver:** router w sieci lokalnej sam odpowiada na nazwy `inz.vzkn.eu`, więc cert-manager
   sprawdza rekord TXT u zewnętrznego dostawcy.
 
+- **Gateway:** port 443 obsługuje aplikacje, a port 80 tylko przekierowuje na HTTPS. Trasy z innych
+  namespace'ów są przyjmowane tylko na 443, więc aplikacji nie da się przypadkiem wystawić bez szyfrowania.
+
 ## Pliki
 
 ```

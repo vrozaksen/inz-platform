@@ -9,6 +9,7 @@ spec:
   parentRefs:
     - name: platform
       namespace: kube-system
+      sectionName: https
   rules:
     - backendRefs:
         - name: forgejo-http

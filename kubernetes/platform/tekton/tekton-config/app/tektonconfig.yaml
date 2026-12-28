@@ -30,4 +30,4 @@ spec:
       pipelinesAsCode:
         enable: true
         settings:
-          tekton-dashboard-url: http://tekton.inz.vzkn.eu  # links from pull requests to runs
+          tekton-dashboard-url: https://tekton.inz.vzkn.eu  # links from pull requests to runs

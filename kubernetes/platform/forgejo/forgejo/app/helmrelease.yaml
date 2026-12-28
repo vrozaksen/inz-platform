@@ -19,7 +19,7 @@ spec:
           DB_TYPE: sqlite3
         server:
           DOMAIN: git.inz.vzkn.eu
-          ROOT_URL: http://git.inz.vzkn.eu
+          ROOT_URL: https://git.inz.vzkn.eu
           DISABLE_SSH: true
         service:
           DISABLE_REGISTRATION: true

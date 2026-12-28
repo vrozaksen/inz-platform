@@ -5,10 +5,10 @@ kind: Repository
 metadata:
   name: inz-platform
 spec:
-  url: http://git.inz.vzkn.eu/vrozaksen/inz-platform
+  url: https://git.inz.vzkn.eu/vrozaksen/inz-platform
   git_provider:
     type: forgejo
-    url: http://git.inz.vzkn.eu
+    url: https://git.inz.vzkn.eu
     secret:
       name: inz-platform-forgejo
       key: token
