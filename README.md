@@ -15,6 +15,7 @@ Tekst pracy i notatki robocze nie są w tym repo.
 | `kubernetes/core/` | warstwa bazowa: Cilium, Flux, cert-manager, StorageClass, metrics-server |
 | `kubernetes/platform/` | Forgejo, monitoring, Kanidm, Tekton, połączenie repo z pipeline'ami (`ci/`), runner Forgejo Actions |
 | `.tekton/` | pipeline'y sprawdzające to repo |
+| `images/` | obrazy kontenerów budowane przez pipeline'y |
 | `.forgejo/workflows/` | te same zadania w Forgejo Actions, do porównania ([opis](docs/forgejo-actions.md)) |
 | `docs/` | [szablony plików dla Fluxa](docs/szablony.md) i [pipeline'y w Tektonie](docs/tekton.md): układ plików i powody |
 | `justfile` | komendy: render configu, instalacja węzła, bootstrap, sprawdzenie repo |

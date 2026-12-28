@@ -1,0 +1,100 @@
+---
+# Builds images/tools. A pull request only checks that the image builds,
+# a push to main also publishes it.
+apiVersion: tekton.dev/v1
+kind: PipelineRun
+metadata:
+  name: build-tools
+  annotations:
+    pipelinesascode.tekton.dev/on-event: "[pull_request, push]"
+    pipelinesascode.tekton.dev/on-target-branch: "[main]"
+    pipelinesascode.tekton.dev/on-path-change: "[images/tools/**, .mise.toml, .tekton/build-tools.yaml]"
+spec:
+  params:
+    - name: url
+      value: "{{ repo_url }}"
+    - name: revision
+      value: "{{ revision }}"
+    # Only a push event has a top-level `ref`.
+    - name: no-push
+      value: "{{ cel: !has(body.ref) }}"
+  timeouts:
+    pipeline: 15m
+  pipelineSpec:
+    params:
+      - name: url
+      - name: revision
+      - name: no-push
+    results:
+      - name: IMAGES
+        value: $(tasks.build.results.IMAGES)
+    tasks:
+      - name: build
+        params:
+          - name: url
+            value: $(params.url)
+          - name: revision
+            value: $(params.revision)
+          - name: no-push
+            value: $(params.no-push)
+        taskSpec:
+          params:
+            - name: url
+            - name: revision
+            - name: no-push
+          results:
+            # The name is a convention: Tekton Chains looks for it to sign the image.
+            - name: IMAGES
+              description: Built image with its digest
+          volumes:
+            - name: source
+              emptyDir: {}
+            - name: registry-auth
+              secret:
+                secretName: inz-platform-registry
+                optional: true  # not needed without a push
+                items:
+                  - key: .dockerconfigjson
+                    path: config.json
+          steps:
+            - name: clone
+              image: docker.io/jdxcode/mise:2026.12.20-debian
+              workingDir: /source
+              volumeMounts:
+                - name: source
+                  mountPath: /source
+              env:
+                - name: URL
+                  value: $(params.url)
+                - name: REVISION
+                  value: $(params.revision)
+              script: |
+                #!/usr/bin/env bash
+                set -euo pipefail
+                git clone --quiet "$URL" .
+                git checkout --quiet "$REVISION"
+            # kaniko builds inside its own container, without user namespaces or a privileged
+            # pod. Buildah needs one of them and Talos blocks both by default.
+            - name: build
+              image: ghcr.io/osscontainertools/kaniko:v1.29.4@sha256:2084151adcfcc56b8809a229d21511e799c90b13f10bc8ecc8c4e2a010367bc5
+              command: [/kaniko/executor]
+              args:
+                - --context=dir:///source
+                - --dockerfile=images/tools/Containerfile
+                - --destination=git.inz.vzkn.eu/tekton/tools:$(params.revision)
+                - --insecure-registry=git.inz.vzkn.eu  # HTTP until cert-manager is in place
+                - --no-push=$(params.no-push)
+                - --image-name-with-digest-file=$(results.IMAGES.path)
+              volumeMounts:
+                - name: source
+                  mountPath: /source
+                  readOnly: true
+                - name: registry-auth
+                  mountPath: /kaniko/.docker
+                  readOnly: true
+              computeResources:
+                requests:
+                  cpu: "1"
+                  memory: 1Gi
+                limits:
+                  memory: 3Gi

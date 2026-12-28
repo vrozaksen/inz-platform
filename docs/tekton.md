@@ -45,6 +45,7 @@ kubernetes/platform/
 └── ci/                           namespace, w którym działają pipeline'y
     └── inz-platform/app/
         ├── repository.yaml       połączenie z repo w Forgejo
+        ├── registry.sops.yaml    token do rejestru obrazów
         └── secret.sops.yaml      token Forgejo i sekret webhooka
 ```
 
@@ -119,6 +120,24 @@ git push origin main:refs/heads/bench/tekton/1
   pobieranie z sieci da się oddzielić od kompilacji.
 - `requests` równe `limits` dają każdemu uruchomieniu te same 4 rdzenie. Na węźle mieszczą się dwa naraz,
   kolejne czekają jako `Pending`, więc widać też zachowanie kolejki.
+
+## Budowanie obrazu
+
+[`.tekton/build-tools.yaml`](../.tekton/build-tools.yaml) buduje obraz z narzędziami do `just check`
+z pliku [`images/tools/Containerfile`](../images/tools/Containerfile). Wersje narzędzi bierze z `.mise.toml`.
+
+| Zdarzenie | Co się dzieje |
+|---|---|
+| PR, który zmienia obraz lub `.mise.toml` | obraz jest budowany, ale nie wypychany |
+| scalenie takiej zmiany do `main` | obraz trafia do rejestru w Forgejo jako `git.inz.vzkn.eu/tekton/tools:<commit>` |
+
+- **Po co własny obraz:** bez niego każde sprawdzenie PR pobiera kilkanaście narzędzi i weryfikuje ich podpisy.
+  Gdy serwer podpisów nie odpowiada, sprawdzenie kończy się błędem. Tu weryfikacja odbywa się raz, przy budowie.
+- **Dlaczego kaniko:** buduje obraz wewnątrz zwykłego kontenera. Buildah potrzebuje przestrzeni nazw użytkownika
+  albo poda `privileged`, a Talos domyślnie blokuje jedno i drugie. Oryginalne kaniko od Google jest porzucone,
+  używany jest utrzymywany fork `osscontainertools/kaniko`, przypięty po digeście.
+- **Wynik `IMAGES`:** nazwa obrazu z digestem. Po tej nazwie Tekton Chains rozpozna, co podpisać.
+- **Dostęp:** Secret `inz-platform-registry` (`registry.sops.yaml`) z tokenem konta `tekton`, które może wypychać tylko do własnych pakietów.
 
 ## Nowe repo
 
