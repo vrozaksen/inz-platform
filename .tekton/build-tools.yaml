@@ -40,7 +40,12 @@ spec:
             - name: revision
             - name: no-push
           results:
-            # The name is a convention: Tekton Chains looks for it to sign the image.
+            # The names are a convention: Tekton Chains looks for them to sign the image
+            # and to record the source it was built from.
+            - name: CHAINS-GIT_URL
+              description: Cloned repository
+            - name: CHAINS-GIT_COMMIT
+              description: Built commit
             - name: IMAGES
               description: Published image with its digest, empty in a pull request
           volumes:
@@ -72,6 +77,8 @@ spec:
                 set -euo pipefail
                 git clone --quiet "$URL" .
                 git checkout --quiet "$REVISION"
+                printf '%s' "$URL" > "$(results.CHAINS-GIT_URL.path)"
+                git rev-parse HEAD | tr -d '\n' > "$(results.CHAINS-GIT_COMMIT.path)"
             # kaniko builds inside its own container, without user namespaces or a privileged
             # pod. Buildah needs one of them and Talos blocks both by default.
             - name: build
@@ -133,7 +140,7 @@ spec:
                 scan --severity HIGH,CRITICAL --table-mode summary
                 scan --severity CRITICAL --ignore-unfixed --skip-db-update --exit-code 1 \
                   --ignorefile /source/images/tools/.trivyignore.yaml --show-suppressed
-            # The only step that uses the registry token.
+            # The only step that gets the registry token.
             - name: publish
               image: ghcr.io/oras-project/oras:v1.5.0@sha256:c5ae490bc6a3a095a6400107134433414bce6bf7f95610eaff1b82d8c935d4d4
               when:

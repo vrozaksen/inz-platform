@@ -46,7 +46,8 @@ kubernetes/platform/
     └── inz-platform/app/
         ├── repository.yaml       połączenie z repo w Forgejo
         ├── registry.sops.yaml    token do rejestru obrazów
-        └── secret.sops.yaml      token Forgejo i sekret webhooka
+        ├── secret.sops.yaml      token Forgejo i sekret webhooka
+        └── serviceaccount.yaml   token do rejestru dla Tekton Chains
 ```
 
 Definicja pipeline'u leży w `.tekton/`, a nie w `kubernetes/`: nie wdraża jej Flux, tylko czyta Pipelines as Code
@@ -154,6 +155,31 @@ clone → build (kaniko) → sbom (Syft) → scan (Trivy) → publish (ORAS, tyl
   używany jest utrzymywany fork `osscontainertools/kaniko`, przypięty po digeście.
 - **Wynik `IMAGES`:** nazwa obrazu z digestem, tylko po publikacji. Po tej nazwie Tekton Chains rozpozna, co podpisać.
 - **Dostęp:** token dostaje tylko krok `publish`. Secret `inz-platform-registry` (`registry.sops.yaml`) z tokenem konta `tekton`, które może wypychać tylko do własnych pakietów.
+
+## Podpis i pochodzenie obrazu
+
+Tekton Chains obserwuje zakończone przebiegi. Gdy zadanie poda wynik `IMAGES`, Chains robi dwie rzeczy i zapisuje je
+w rejestrze obok obrazu:
+
+| Co | Do czego służy |
+|---|---|
+| podpis Cosign | obraz wyszedł z tej platformy i nikt go potem nie zmienił |
+| poświadczenie SLSA v1.0 | z jakiego repo i commita, jakim pipeline'em i kiedy powstał |
+
+```sh
+IMAGE=git.inz.vzkn.eu/tekton/tools:<commit>
+cosign verify --key cosign.pub --insecure-ignore-tlog=true "$IMAGE"
+cosign verify-attestation --key cosign.pub --insecure-ignore-tlog=true --type slsaprovenance1 "$IMAGE"
+```
+
+- **Klucze:** publiczny leży w [`cosign.pub`](../cosign.pub), prywatny jest zaszyfrowany w `signing-secrets.sops.yaml`.
+  Pipeline'y go nie dostają, używa go tylko kontroler Chains.
+- **Bez publicznego dziennika:** Cosign domyślnie szuka wpisu w Rekorze. Platforma działa w sieci lokalnej
+  i niczego tam nie wysyła, stąd `--insecure-ignore-tlog`.
+- **Dostęp do rejestru:** Chains bierze token z ServiceAccount `default` w namespace `ci`. Tekton normalnie wkłada taki
+  token także do każdego kroku, dlatego jest to wyłączone (`disable-creds-init`).
+- **Granica zaufania:** podpis mówi, że obraz powstał w tej platformie, a nie że jest bezpieczny. Definicja pipeline'u
+  pochodzi z gałęzi PR, więc kto może uruchomić pipeline z własnej gałęzi, może też wytworzyć podpisany obraz.
 
 ## Nowe repo
 

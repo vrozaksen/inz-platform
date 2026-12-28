@@ -5,3 +5,4 @@ resources:
   - ./registry.sops.yaml
   - ./repository.yaml
   - ./secret.sops.yaml
+  - ./serviceaccount.yaml

@@ -6,15 +6,29 @@ metadata:
 spec:
   profile: all
   targetNamespace: tekton-pipelines
-  # Added later, one at a time, so the cost of each can be measured.
+  # Signs every image that a pipeline publishes and attests how it was built.
+  # The key is in signing-secrets.sops.yaml, its public half is cosign.pub.
   chain:
-    disabled: true
+    disabled: false
+    artifacts.oci.storage: oci
+    artifacts.pipelinerun.format: slsa/v2alpha4  # SLSA v1.0 provenance
+    artifacts.pipelinerun.storage: oci
+    artifacts.pipelinerun.enable-deep-inspection: "true"  # IMAGES is a result of a task
+    artifacts.taskrun.storage: ""  # the PipelineRun attestation covers its tasks
+    transparency.enabled: "false"  # nothing goes to the public Rekor log
+    performance:
+      disable-ha: true
+      replicas: 1
+  # Added later, so its cost can be measured separately.
   result:
     disabled: true
   dashboard:
     readonly: true  # there is no login in front of it
   # Single node: one replica, no leader election.
   pipeline:
+    # Chains reads the registry token from the ServiceAccount. Without this Tekton
+    # would also hand it to every step of every pipeline.
+    disable-creds-init: true
     performance:
       disable-ha: true
       replicas: 1

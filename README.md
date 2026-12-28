@@ -18,6 +18,7 @@ Tekst pracy i notatki robocze nie są w tym repo.
 | `images/` | obrazy kontenerów budowane przez pipeline'y |
 | `.forgejo/workflows/` | te same zadania w Forgejo Actions, do porównania ([opis](docs/forgejo-actions.md)) |
 | `docs/` | [szablony plików dla Fluxa](docs/szablony.md) i [pipeline'y w Tektonie](docs/tekton.md), [HTTPS](docs/https.md): układ plików i powody |
+| `cosign.pub` | klucz publiczny do sprawdzania podpisów obrazów ([opis](docs/tekton.md#podpis-i-pochodzenie-obrazu)) |
 | `justfile` | komendy: render configu, instalacja węzła, bootstrap, sprawdzenie repo |
 | `scripts/` | skrypty pomocnicze, w tym pomiary |
 
