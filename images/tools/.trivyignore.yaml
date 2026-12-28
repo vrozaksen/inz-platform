@@ -1,0 +1,9 @@
+# Accepted findings. Each one needs a reason and an end date.
+vulnerabilities:
+  - id: CVE-2025-68121
+    paths:
+      - mise/installs/gitleaks/8.30.1/gitleaks
+    statement: >-
+      TLS session resumption in the Go standard library. `just check` only pipes files
+      to gitleaks, which opens no TLS connection. There is no release built with a fixed Go yet.
+    expired_at: 2027-06-30

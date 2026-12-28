@@ -128,9 +128,22 @@ z pliku [`images/tools/Containerfile`](../images/tools/Containerfile). Wersje na
 
 | Zdarzenie | Co się dzieje |
 |---|---|
-| PR, który zmienia obraz lub `.mise.toml` | obraz jest budowany, ale nie wypychany |
-| scalenie takiej zmiany do `main` | obraz trafia do rejestru w Forgejo jako `git.inz.vzkn.eu/tekton/tools:<commit>` |
+| PR, który zmienia obraz lub `.mise.toml` | obraz jest budowany i skanowany, ale nie wypychany |
+| scalenie takiej zmiany do `main` | to samo, a potem obraz trafia do rejestru w Forgejo jako `git.inz.vzkn.eu/tekton/tools:<commit>` |
 
+Kroki działają kolejno w jednym podzie i przekazują sobie obraz przez wspólny katalog:
+
+```
+clone → build (kaniko) → sbom (Syft) → scan (Trivy) → publish (ORAS, tylko main)
+```
+
+- **Skan przed publikacją:** obraz, który nie przejdzie skanu, w ogóle nie trafia do rejestru.
+- **Co zatrzymuje pipeline:** krytyczna podatność, na którą jest już poprawka. Pozostałe poważne skan tylko wypisuje,
+  bo większość siedzi w cudzych programach i nie da się ich naprawić po tej stronie.
+- **Wyjątki:** [`images/tools/.trivyignore.yaml`](../images/tools/.trivyignore.yaml). Każdy ma powód i datę końca,
+  po której znowu zatrzyma pipeline.
+- **SBOM:** lista składników obrazu w formacie CycloneDX, dołączona w rejestrze do digestu obrazu.
+  Pokazuje ją `oras discover git.inz.vzkn.eu/tekton/tools:<commit>`.
 - **Po co własny obraz:** bez niego każde sprawdzenie PR pobiera kilkanaście narzędzi i weryfikuje ich podpisy.
   Gdy serwer podpisów nie odpowiada, sprawdzenie kończy się błędem. Tu weryfikacja odbywa się raz, przy budowie.
 - **Gdzie jest używany:** w [`.tekton/check.yaml`](../.tekton/check.yaml) i w podzie `mise` Forgejo runnera,
@@ -139,8 +152,8 @@ z pliku [`images/tools/Containerfile`](../images/tools/Containerfile). Wersje na
 - **Dlaczego kaniko:** buduje obraz wewnątrz zwykłego kontenera. Buildah potrzebuje przestrzeni nazw użytkownika
   albo poda `privileged`, a Talos domyślnie blokuje jedno i drugie. Oryginalne kaniko od Google jest porzucone,
   używany jest utrzymywany fork `osscontainertools/kaniko`, przypięty po digeście.
-- **Wynik `IMAGES`:** nazwa obrazu z digestem. Po tej nazwie Tekton Chains rozpozna, co podpisać.
-- **Dostęp:** Secret `inz-platform-registry` (`registry.sops.yaml`) z tokenem konta `tekton`, które może wypychać tylko do własnych pakietów.
+- **Wynik `IMAGES`:** nazwa obrazu z digestem, tylko po publikacji. Po tej nazwie Tekton Chains rozpozna, co podpisać.
+- **Dostęp:** token dostaje tylko krok `publish`. Secret `inz-platform-registry` (`registry.sops.yaml`) z tokenem konta `tekton`, które może wypychać tylko do własnych pakietów.
 
 ## Nowe repo
 

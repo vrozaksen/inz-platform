@@ -1,6 +1,6 @@
 ---
-# Builds images/tools. A pull request only checks that the image builds,
-# a push to main also publishes it.
+# Builds images/tools, lists its contents (SBOM) and scans it for known vulnerabilities.
+# A pull request stops there, a push to main also publishes the image with its SBOM.
 apiVersion: tekton.dev/v1
 kind: PipelineRun
 metadata:
@@ -25,9 +25,6 @@ spec:
       - name: url
       - name: revision
       - name: no-push
-    results:
-      - name: IMAGES
-        value: $(tasks.build.results.IMAGES)
     tasks:
       - name: build
         params:
@@ -45,9 +42,11 @@ spec:
           results:
             # The name is a convention: Tekton Chains looks for it to sign the image.
             - name: IMAGES
-              description: Built image with its digest
+              description: Published image with its digest, empty in a pull request
           volumes:
             - name: source
+              emptyDir: {}
+            - name: work  # the image as an OCI layout, reports and the vulnerability database
               emptyDir: {}
             - name: registry-auth
               secret:
@@ -85,19 +84,81 @@ spec:
               args:
                 - --context=dir:///source
                 - --dockerfile=images/tools/Containerfile
-                - --destination=git.inz.vzkn.eu/tekton/tools:$(params.revision)
-                - --no-push=$(params.no-push)
-                - --image-name-with-digest-file=$(results.IMAGES.path)
+                - --no-push
+                - --oci-layout-path=/work/image
+                - --digest-file=/work/digest
               volumeMounts:
                 - name: source
                   mountPath: /source
                   readOnly: true
-                - name: registry-auth
-                  mountPath: /kaniko/.docker
-                  readOnly: true
+                - name: work
+                  mountPath: /work
               computeResources:
                 requests:
                   cpu: "1"
                   memory: 1Gi
                 limits:
                   memory: 3Gi
+            - name: sbom
+              image: ghcr.io/anchore/syft:v1.58.0@sha256:1be4f32a53fdf0e20751603b88a26853044648089a017cc5cad7f5778a9fda03
+              command: [/syft]
+              args:
+                - scan
+                - oci-dir:/work/image
+                - --source-name=git.inz.vzkn.eu/tekton/tools
+                - --output=cyclonedx-json=/work/sbom.cdx.json
+              env:
+                - name: SYFT_CHECK_FOR_APP_UPDATE
+                  value: "false"
+              volumeMounts:
+                - name: work
+                  mountPath: /work
+            # Prints everything serious, but fails only on critical vulnerabilities that
+            # already have a fix. Exceptions are in images/tools/.trivyignore.yaml.
+            - name: scan
+              image: ghcr.io/aquasecurity/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+              volumeMounts:
+                - name: source
+                  mountPath: /source
+                  readOnly: true
+                - name: work
+                  mountPath: /work
+              script: |
+                #!/bin/sh
+                set -eu
+                scan() {
+                  trivy image --input /work/image --cache-dir /work/trivy --scanners vuln \
+                    --quiet --disable-telemetry --skip-version-check "$@"
+                }
+                scan --severity HIGH,CRITICAL --table-mode summary
+                scan --severity CRITICAL --ignore-unfixed --skip-db-update --exit-code 1 \
+                  --ignorefile /source/images/tools/.trivyignore.yaml --show-suppressed
+            # The only step that uses the registry token.
+            - name: publish
+              image: ghcr.io/oras-project/oras:v1.5.0@sha256:c5ae490bc6a3a095a6400107134433414bce6bf7f95610eaff1b82d8c935d4d4
+              when:
+                - input: $(params.no-push)
+                  operator: in
+                  values: ["false"]
+              workingDir: /work
+              env:
+                - name: IMAGE
+                  value: git.inz.vzkn.eu/tekton/tools
+                - name: TAG
+                  value: $(params.revision)
+                - name: DOCKER_CONFIG
+                  value: /registry-auth
+              volumeMounts:
+                - name: work
+                  mountPath: /work
+                - name: registry-auth
+                  mountPath: /registry-auth
+                  readOnly: true
+              script: |
+                #!/bin/sh
+                set -eu
+                digest=$(cat digest)
+                oras cp --no-tty --from-oci-layout "image@$digest" "$IMAGE:$TAG"
+                oras attach --no-tty --artifact-type application/vnd.cyclonedx+json \
+                  "$IMAGE@$digest" sbom.cdx.json:application/vnd.cyclonedx+json
+                printf '%s@%s' "$IMAGE" "$digest" > "$(results.IMAGES.path)"
