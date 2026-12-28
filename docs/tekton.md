@@ -121,6 +121,7 @@ git push origin main:refs/heads/bench/tekton/1
   pobieranie z sieci da się oddzielić od kompilacji.
 - `requests` równe `limits` dają każdemu uruchomieniu te same 4 rdzenie. Na węźle mieszczą się dwa naraz,
   kolejne czekają jako `Pending`, więc widać też zachowanie kolejki.
+- Serię uruchomień w obu systemach i zapis wyników robi skrypt opisany w [pomiarach](pomiary.md).
 
 ## Budowanie obrazu
 

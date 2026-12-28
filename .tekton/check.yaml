@@ -5,8 +5,10 @@ kind: PipelineRun
 metadata:
   name: check
   annotations:
-    pipelinesascode.tekton.dev/on-event: "[pull_request]"
-    pipelinesascode.tekton.dev/on-target-branch: "[main]"
+    # The second half is for the measurements: every pushed bench/tekton-check/* branch is one run.
+    pipelinesascode.tekton.dev/on-cel-expression: >-
+      (event == "pull_request" && target_branch == "main") ||
+      (event == "push" && target_branch.startsWith("refs/heads/bench/tekton-check/"))
 spec:
   params:
     - name: url

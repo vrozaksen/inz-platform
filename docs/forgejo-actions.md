@@ -5,10 +5,11 @@ na tej samej pracy: te same skrypty, obrazy i zasoby.
 
 | Praca | Tekton | Forgejo Actions |
 |---|---|---|
-| `just check` | PR do `main` | push na `bench/actions-check/<nazwa>` |
+| `just check` | PR do `main`, push na `bench/tekton-check/<nazwa>` | push na `bench/actions-check/<nazwa>` |
 | `scripts/build-cpython.sh` | push na `bench/tekton/<nazwa>` | push na `bench/actions/<nazwa>` |
 
 Workflow leżą w [`.forgejo/workflows/`](../.forgejo/workflows/). Każda wypchnięta gałąź to jedno uruchomienie.
+Całą serię uruchamia skrypt opisany w [pomiarach](pomiary.md).
 
 ## Jak działa runner
 
