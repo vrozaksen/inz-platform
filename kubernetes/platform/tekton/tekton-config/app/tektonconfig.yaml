@@ -25,3 +25,9 @@ spec:
     resources:
       - pipelinerun
       - taskrun
+  platforms:
+    kubernetes:
+      pipelinesAsCode:
+        enable: true
+        settings:
+          tekton-dashboard-url: http://tekton.inz.vzkn.eu  # links from pull requests to runs

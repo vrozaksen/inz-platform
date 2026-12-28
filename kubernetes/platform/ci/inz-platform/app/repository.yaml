@@ -1,0 +1,17 @@
+---
+# Pull requests in this Forgejo repository start the pipelines from .tekton/.
+apiVersion: pipelinesascode.tekton.dev/v1alpha1
+kind: Repository
+metadata:
+  name: inz-platform
+spec:
+  url: http://git.inz.vzkn.eu/vrozaksen/inz-platform
+  git_provider:
+    type: forgejo
+    url: http://git.inz.vzkn.eu
+    secret:
+      name: inz-platform-forgejo
+      key: token
+    webhook_secret:
+      name: inz-platform-forgejo
+      key: webhook

@@ -12,9 +12,10 @@ Tekst pracy i notatki robocze nie są w tym repo.
 | `talos/` | konfiguracja Talos Linux: patche, plik węzła, zaszyfrowane sekrety klastra |
 | `bootstrap/` | jednorazowa instalacja Cilium i Fluxa (helmfile) |
 | `kubernetes/flux/` | Kustomizacje Fluxa (wejście do klastra) |
-| `kubernetes/core/` | warstwa bazowa: Cilium, Flux, cert-manager, StorageClass |
-| `kubernetes/platform/` | Forgejo, monitoring, Kanidm, Tekton |
-| `docs/` | [szablony plików dla Fluxa](docs/szablony.md): układ katalogów i powody |
+| `kubernetes/core/` | warstwa bazowa: Cilium, Flux, cert-manager, StorageClass, metrics-server |
+| `kubernetes/platform/` | Forgejo, monitoring, Kanidm, Tekton, połączenie repo z pipeline'ami (`ci/`) |
+| `.tekton/` | pipeline'y sprawdzające to repo |
+| `docs/` | [szablony plików dla Fluxa](docs/szablony.md) i [pipeline'y w Tektonie](docs/tekton.md): układ plików i powody |
 | `justfile` | komendy: render configu, instalacja węzła, bootstrap, sprawdzenie repo |
 | `scripts/` | skrypty pomocnicze, w tym pomiary |
 

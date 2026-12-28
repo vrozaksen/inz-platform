@@ -1,0 +1,116 @@
+# Pipeline'y w Tektonie
+
+Opisuje, z czego składa się pipeline, co go uruchamia i jak dodać nowy.
+Przykładem jest [`.tekton/check.yaml`](../.tekton/check.yaml), który sprawdza każdy pull request w tym repo.
+
+## Od zmiany do wdrożenia
+
+```
+gałąź i PR w Forgejo → webhook → Pipelines as Code → PipelineRun → wynik w PR
+scalenie do main → mirror na GitHubie → Flux → klaster
+```
+
+Sprawdzenie odbywa się przed scaleniem, a Flux wdraża tylko `main`, więc błędny PR nie trafia do klastra.
+Flux czyta repo z GitHuba, a nie z Forgejo, bo GitHub działa poza klastrem i klaster można z niego odtworzyć.
+
+## Pojęcia
+
+| Zasób | Czym jest |
+|---|---|
+| `Task` | lista kroków wykonywanych po kolei w jednym podzie |
+| krok (`step`) | jeden kontener: obraz i skrypt |
+| `Pipeline` | lista zadań; domyślnie działają równolegle, kolejność ustala `runAfter` |
+| `TaskRun`, `PipelineRun` | pojedyncze uruchomienie z konkretnymi parametrami |
+| `Repository` | zasób Pipelines as Code: które repo w Forgejo obsługuje i jakim tokenem |
+
+`Task` i `Pipeline` to definicje, a `TaskRun` i `PipelineRun` to ich uruchomienia.
+
+## Kto za co odpowiada
+
+| Składnik | Rola |
+|---|---|
+| Tekton Operator | instaluje i aktualizuje pozostałe według zasobu `TektonConfig` |
+| Tekton Pipelines | uruchamia zadania jako pody |
+| Pipelines as Code | odbiera webhook, czyta `.tekton/` z gałęzi PR, tworzy `PipelineRun` i odsyła wynik |
+| Tekton Dashboard | podgląd uruchomień i logów, tylko do odczytu |
+
+## Gdzie są pliki
+
+```
+.tekton/                          pipeline'y tego repo
+kubernetes/platform/
+├── tekton/                       instalacja Tektona
+│   ├── tekton-operator/
+│   └── tekton-config/            TektonConfig: składniki i ustawienia
+└── ci/                           namespace, w którym działają pipeline'y
+    └── inz-platform/app/
+        ├── repository.yaml       połączenie z repo w Forgejo
+        └── secret.sops.yaml      token Forgejo i sekret webhooka
+```
+
+Definicja pipeline'u leży w `.tekton/`, a nie w `kubernetes/`: nie wdraża jej Flux, tylko czyta Pipelines as Code
+w wersji z danego PR. Zmianę pipeline'u można więc sprawdzić w tym samym PR, w którym powstaje.
+
+Uruchomienia mają osobny namespace `ci`, więc nie mogą zamontować sekretów z innych namespace'ów, np. hasła
+admina Forgejo. Mogą za to użyć sekretów z `ci`, w tym tokenu do Forgejo. Dlatego token należy do osobnego konta
+`tekton`, które ma dostęp tylko do tego repo.
+
+## Szablon pipeline'u
+
+```yaml
+---
+# .tekton/demo.yaml
+apiVersion: tekton.dev/v1
+kind: PipelineRun
+metadata:
+  name: demo
+  annotations:
+    pipelinesascode.tekton.dev/on-event: "[pull_request]"
+    pipelinesascode.tekton.dev/on-target-branch: "[main]"
+spec:
+  timeouts:
+    pipeline: 10m
+  pipelineSpec:
+    tasks:
+      - name: demo
+        taskSpec:
+          steps:
+            - name: hello
+              image: docker.io/library/alpine:3.22
+              script: |
+                #!/bin/sh
+                set -eu
+                echo "commit {{ revision }}"
+```
+
+| Pole | Po co |
+|---|---|
+| `on-event`, `on-target-branch` | kiedy uruchomić; bez dopasowania plik jest pomijany |
+| `{{ revision }}`, `{{ repo_url }}` | wartości, które Pipelines as Code wstawia przed utworzeniem `PipelineRun` |
+| `$(params.nazwa)` | parametr, który podstawia sam Tekton |
+| `timeouts` | zawieszony pipeline nie zajmuje węzła bez końca |
+| `image` z konkretną wersją | ten sam wynik przy każdym uruchomieniu |
+
+Parametry trafiają do skryptu przez zmienne środowiskowe (`env`), a nie wprost do jego treści.
+Wartość z zewnątrz, np. nazwa gałęzi, nie zostanie wtedy wykonana jako polecenie.
+
+## Wspólne pliki
+
+- **Kroki jednego zadania** działają w jednym podzie. Wystarczy wolumen `emptyDir`, który znika razem z podem.
+  Tak działa `check`: pierwszy krok klonuje repo, drugi je sprawdza.
+- **Różne zadania** to różne pody. Potrzebują `workspace` z wolumenem PVC, czyli miejsca na dysku węzła.
+
+Podział na zadania ma sens, gdy mają działać równolegle albo potrzebują innych zasobów.
+Każde dodatkowe zadanie to kolejny pod do uruchomienia.
+
+## Nowe repo
+
+1. W Forgejo dać kontu `tekton` prawo zapisu do repo.
+2. Skopiować `kubernetes/platform/ci/inz-platform/`, zmienić nazwy i adres, dopisać `ks.yaml` do listy w `ci/kustomization.yaml`.
+3. Zapisać token i losowy sekret webhooka w `secret.sops.yaml` i zaszyfrować plik: `sops encrypt -i <plik>`.
+4. W Forgejo dodać webhook na `http://pipelines-as-code-controller.tekton-pipelines.svc.cluster.local:8080`
+   z tym samym sekretem. Zdarzenia: push, pull request, komentarze.
+5. Dodać pliki do `.tekton/` i otworzyć PR.
+
+Forgejo domyślnie wysyła webhooki tylko na adresy publiczne, dlatego adres kontrolera jest dopisany
+w `ALLOWED_HOST_LIST` w jego `helmrelease.yaml`.

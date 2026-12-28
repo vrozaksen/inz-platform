@@ -25,6 +25,9 @@ spec:
           DISABLE_REGISTRATION: true
         repository:
           DEFAULT_BRANCH: main
+        # By default webhooks may only call public addresses.
+        webhook:
+          ALLOWED_HOST_LIST: pipelines-as-code-controller.tekton-pipelines.svc.cluster.local
     persistence:
       claimName: forgejo
       size: 20Gi
