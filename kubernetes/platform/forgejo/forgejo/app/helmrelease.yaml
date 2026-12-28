@@ -1,0 +1,38 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: forgejo
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: forgejo
+  interval: 1h
+  values:
+    gitea:
+      admin:
+        existingSecret: forgejo-admin
+        email: admin@inz.vzkn.eu
+      config:
+        # SQLite: one node and one replica, so no separate database is needed.
+        database:
+          DB_TYPE: sqlite3
+        server:
+          DOMAIN: git.inz.vzkn.eu
+          ROOT_URL: http://git.inz.vzkn.eu
+          DISABLE_SSH: true
+        service:
+          DISABLE_REGISTRATION: true
+        repository:
+          DEFAULT_BRANCH: main
+    persistence:
+      claimName: forgejo
+      size: 20Gi
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        memory: 1Gi
+    test:
+      enabled: false
