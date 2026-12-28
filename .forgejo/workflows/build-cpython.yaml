@@ -1,0 +1,28 @@
+---
+# Forgejo Actions counterpart of .tekton/build-cpython.yaml, for the measurements.
+# Every pushed bench/actions/* branch is one run.
+name: build-cpython
+on:
+  push:
+    branches:
+      - bench/actions/*
+jobs:
+  build:
+    runs-on: gcc
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # Not actions/checkout: it needs Node.js, which this image does not have.
+      - name: clone
+        env:
+          URL: ${{ forgejo.server_url }}/${{ forgejo.repository }}.git
+          REVISION: ${{ forgejo.sha }}
+        run: |
+          git clone --quiet "$URL" .
+          git checkout --quiet "$REVISION"
+      - name: build
+        env:
+          JOBS: "4"
+        run: ./scripts/build-cpython.sh

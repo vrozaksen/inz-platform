@@ -1,0 +1,28 @@
+---
+# Forgejo Actions counterpart of .tekton/check.yaml, for the measurements.
+# Pull requests are checked by Tekton, so this one runs only on its own branches.
+name: check
+on:
+  push:
+    branches:
+      - bench/actions-check/*
+jobs:
+  check:
+    runs-on: mise
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: clone
+        env:
+          URL: ${{ forgejo.server_url }}/${{ forgejo.repository }}.git
+          REVISION: ${{ forgejo.sha }}
+        run: |
+          git clone --quiet "$URL" .
+          git checkout --quiet "$REVISION"
+      - name: check
+        run: |
+          mise trust --quiet
+          mise install --quiet
+          mise exec -- just check
