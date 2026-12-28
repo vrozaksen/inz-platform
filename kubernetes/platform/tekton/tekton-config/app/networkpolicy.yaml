@@ -1,0 +1,18 @@
+---
+# The operator's own policies let Prometheus in only from a namespace called "monitoring".
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: metrics-from-observability
+spec:
+  podSelector:
+    matchLabels:
+      app: tekton-pipelines-controller
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: observability
+      ports:
+        - port: 9090
