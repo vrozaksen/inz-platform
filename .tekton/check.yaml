@@ -35,7 +35,7 @@ spec:
             - name: source
               emptyDir: {}
           stepTemplate:
-            image: git.inz.vzkn.eu/tekton/tools:5890ef7d2e0b6cb5d42b314dd7ca3117478ff94c@sha256:d2cb5714bfad17ea6302ba3ef8be396c39a8ae0abe5c623d5bbdf5fb1bf6b79e
+            image: git.inz.vzkn.eu/tekton/tools:afd02d6dce14caf6a864997a2bec0048133f2c8e@sha256:7a053d89c0b90b7001f98e36ec77c156ee02fcd0474c3d5a5f5f6a75b3146e38
             workingDir: /source
             volumeMounts:
               - name: source

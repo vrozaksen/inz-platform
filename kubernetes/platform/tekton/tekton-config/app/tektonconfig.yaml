@@ -15,6 +15,9 @@ spec:
     artifacts.pipelinerun.storage: oci
     artifacts.pipelinerun.enable-deep-inspection: "true"  # IMAGES is a result of a task
     artifacts.taskrun.storage: ""  # the PipelineRun attestation covers its tasks
+    # The older format hits a bug in Kyverno 1.20: it wants a Rekor entry for attestations
+    # even when the policy says to skip it.
+    storage.oci.encoding-format: sigstore-bundle
     transparency.enabled: "false"  # nothing goes to the public Rekor log
     performance:
       disable-ha: true

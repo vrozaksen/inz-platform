@@ -181,6 +181,29 @@ cosign verify-attestation --key cosign.pub --insecure-ignore-tlog=true --type sl
 - **Granica zaufania:** podpis mówi, że obraz powstał w tej platformie, a nie że jest bezpieczny. Definicja pipeline'u
   pochodzi z gałęzi PR, więc kto może uruchomić pipeline z własnej gałęzi, może też wytworzyć podpisany obraz.
 
+## Sprawdzanie podpisu przed uruchomieniem
+
+Sam podpis niczego nie blokuje, ktoś musi go sprawdzić. Robi to Kyverno, zanim pod powstanie. Reguła jest
+w [`verify-platform-images.yaml`](../kubernetes/core/kyverno/policies/app/verify-platform-images.yaml)
+i dla każdego obrazu z `git.inz.vzkn.eu` wymaga dwóch rzeczy:
+
+1. podpisu kluczem platformy,
+2. poświadczenia SLSA, w którym źródłem jest to repo.
+
+- **Tryb:** `Warn`, czyli pod powstaje, a API server zwraca ostrzeżenie. Po sprawdzeniu na działającym klastrze reguła
+  przejdzie na `Deny`. Kolejność jest ważna: `check` sam działa w obrazie z tego rejestru, więc błędna blokada
+  zatrzymałaby też PR z poprawką.
+- **Obrazy z zewnątrz:** nie są sprawdzane. API server pyta Kyverno tylko o pody z obrazem platformy, więc awaria
+  Kyverno nie zatrzyma reszty klastra.
+- **Format podpisu:** Chains zapisuje podpis i poświadczenie jako `sigstore-bundle`. W starszym formacie Kyverno 1.20
+  żąda od poświadczenia wpisu w Rekorze, także gdy reguła mówi, żeby go pominąć.
+
+Sprawdzenie bez tworzenia poda:
+
+```sh
+kubectl run test --image=git.inz.vzkn.eu/tekton/tools:<commit> --dry-run=server
+```
+
 ## Nowe repo
 
 1. W Forgejo dać kontu `tekton` prawo zapisu do repo.
