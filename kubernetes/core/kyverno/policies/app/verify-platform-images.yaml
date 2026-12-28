@@ -6,9 +6,10 @@ kind: ImageValidatingPolicy
 metadata:
   name: verify-platform-images
 spec:
-  # Only a warning for now: a mistake here would also stop the check that a fix has to pass.
-  validationActions: [Warn]
-  failurePolicy: Ignore
+  # This also applies to the check that every change to this file has to pass.
+  # The way out is described in docs/tekton.md.
+  validationActions: [Deny]
+  failurePolicy: Fail  # no answer from Kyverno or the registry means no pod
   autogen:
     podControllers:
       controllers: []  # pods are enough, every other workload ends up as one

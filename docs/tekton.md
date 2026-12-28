@@ -190,9 +190,9 @@ i dla każdego obrazu z `git.inz.vzkn.eu` wymaga dwóch rzeczy:
 1. podpisu kluczem platformy,
 2. poświadczenia SLSA, w którym źródłem jest to repo.
 
-- **Tryb:** `Warn`, czyli pod powstaje, a API server zwraca ostrzeżenie. Po sprawdzeniu na działającym klastrze reguła
-  przejdzie na `Deny`. Kolejność jest ważna: `check` sam działa w obrazie z tego rejestru, więc błędna blokada
-  zatrzymałaby też PR z poprawką.
+- **Tryb:** `Deny`, czyli pod nie powstanie. Tak samo, gdy Kyverno albo rejestr nie odpowiada (`failurePolicy: Fail`).
+- **Nowa wersja reguły:** większą zmianę najpierw wdrożyć z `Warn` i `failurePolicy: Ignore`, wtedy pod powstaje,
+  a API server tylko ostrzega. `check` sam działa w obrazie z tego rejestru, więc błędna blokada zatrzyma też PR z poprawką.
 - **Obrazy z zewnątrz:** nie są sprawdzane. API server pyta Kyverno tylko o pody z obrazem platformy, więc awaria
   Kyverno nie zatrzyma reszty klastra.
 - **Format podpisu:** Chains zapisuje podpis i poświadczenie jako `sigstore-bundle`. W starszym formacie Kyverno 1.20
@@ -203,6 +203,26 @@ Sprawdzenie bez tworzenia poda:
 ```sh
 kubectl run test --image=git.inz.vzkn.eu/tekton/tools:<commit> --dry-run=server
 ```
+
+### Gdy reguła zablokuje `check`
+
+Poprawka nie przejdzie wtedy przez PR, bo `check` nie wystartuje. Regułę trzeba na chwilę zdjąć ręcznie,
+wstrzymując najpierw Fluxa, żeby jej nie przywrócił:
+
+```sh
+flux suspend kustomization kyverno-policies
+kubectl delete imagevalidatingpolicy verify-platform-images
+```
+
+Gdy nie działa samo Kyverno, nikt nie posprząta po regule i API server dalej będzie na nie czekał.
+Wtedy trzeba usunąć też webhooki, Kyverno odtworzy je po starcie:
+
+```sh
+kubectl delete validatingwebhookconfiguration kyverno-resource-validating-webhook-cfg
+kubectl delete mutatingwebhookconfiguration kyverno-resource-mutating-webhook-cfg
+```
+
+Po scaleniu poprawki: `flux resume kustomization kyverno-policies`.
 
 ## Nowe repo
 
