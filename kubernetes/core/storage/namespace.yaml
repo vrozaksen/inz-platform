@@ -1,0 +1,8 @@
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: storage
+  labels:
+    # The provisioner creates directories on the node through hostPath.
+    pod-security.kubernetes.io/enforce: privileged

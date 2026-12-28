@@ -1,0 +1,8 @@
+---
+# Directory for local-path PersistentVolumes: /var/mnt/local-path on the system disk.
+apiVersion: v1alpha1
+kind: UserVolumeConfig
+name: local-path
+volumeType: directory
+mount:
+  secure: false  # the default adds noexec, but pipelines run programs from their volumes
