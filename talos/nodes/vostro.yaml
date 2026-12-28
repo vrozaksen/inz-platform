@@ -1,0 +1,34 @@
+---
+# Exact model match: if the disk is different, Talos installs nothing.
+apiVersion: v1alpha1
+kind: UnattendedInstallConfig
+installer:
+  image: factory.talos.dev/metal-installer/c43979d88ecd7c9881b410e0c5f6c4625062912600a27310ee0db3c98dc4b7fc:v1.14.8
+provisioning:
+  diskSelector:
+    match: disk.model == "KINGSTON SA2000M8500G"
+  wipe: true
+---
+apiVersion: v1alpha1
+kind: HostnameConfig
+auto: "off"
+hostname: vostro
+---
+apiVersion: v1alpha1
+kind: LinkAliasConfig
+name: lan0
+selector:
+  match: mac(link.permanent_addr) == "4c:d7:17:85:e6:27"
+---
+apiVersion: v1alpha1
+kind: LinkConfig
+name: lan0
+addresses:
+  - address: 10.50.0.10/28
+routes:
+  - gateway: 10.50.0.1
+---
+apiVersion: v1alpha1
+kind: ResolverConfig
+nameservers:
+  - address: 10.50.0.1

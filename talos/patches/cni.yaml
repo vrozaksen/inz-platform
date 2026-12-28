@@ -1,0 +1,10 @@
+---
+# Cilium is the CNI (bootstrap/helmfile.yaml), so no Flannel.
+apiVersion: v1alpha1
+kind: KubeFlannelCNIConfig
+$patch: delete
+---
+# Cilium also replaces kube-proxy.
+apiVersion: v1alpha1
+kind: KubeProxyConfig
+enabled: false

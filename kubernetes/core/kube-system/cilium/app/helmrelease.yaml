@@ -1,0 +1,38 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: cilium
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: cilium
+  interval: 1h
+  values:
+    # Required on Talos: https://docs.siderolabs.com/kubernetes-guides/cni/deploying-cilium
+    cgroup:
+      autoMount:
+        enabled: false
+      hostRoot: /sys/fs/cgroup
+    ipam:
+      mode: kubernetes
+    k8sServiceHost: localhost
+    k8sServicePort: 7445  # KubePrism
+    kubeProxyReplacement: true
+    securityContext:
+      capabilities:
+        ciliumAgent: [CHOWN, KILL, NET_ADMIN, NET_RAW, IPC_LOCK, SYS_ADMIN, SYS_RESOURCE, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+        cleanCiliumState: [NET_ADMIN, SYS_ADMIN, SYS_RESOURCE]
+    # HTTP(S) entry to the platform.
+    gatewayAPI:
+      enabled: true
+      enableAlpn: true
+      enableAppProtocol: true
+    # Answers ARP for LoadBalancer IPs in the node's network.
+    l2announcements:
+      enabled: true
+    # Single node, small footprint.
+    hubble:
+      enabled: false
+    operator:
+      replicas: 1

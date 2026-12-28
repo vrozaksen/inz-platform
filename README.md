@@ -1,0 +1,24 @@
+# inz-platform
+
+Infrastruktura do pracy inżynierskiej: platforma CI/CD na Kubernetesie z otwartych komponentów CNCF,
+wdrożona na jednym węźle (Dell Vostro SFF, i5-12400, 16 GB) w modelu GitOps.
+
+Tekst pracy i notatki robocze nie są w tym repo.
+
+## Struktura
+
+| Katalog | Zawartość |
+|---|---|
+| `talos/` | konfiguracja Talos Linux: patche, plik węzła, zaszyfrowane sekrety klastra |
+| `bootstrap/` | jednorazowa instalacja Cilium i Fluxa (helmfile) |
+| `kubernetes/flux/` | Kustomizacje Fluxa (wejście do klastra) |
+| `kubernetes/core/` | warstwa bazowa: Cilium, Flux, cert-manager, StorageClass |
+| `kubernetes/platform/` | Forgejo, monitoring, Kanidm, Tekton |
+| `docs/` | [szablony plików dla Fluxa](docs/szablony.md): układ katalogów i powody |
+| `justfile` | komendy: render configu, instalacja węzła, bootstrap, sprawdzenie repo |
+| `scripts/` | skrypty pomocnicze, w tym pomiary |
+
+## Zasady
+
+- Sekrety tylko zaszyfrowane SOPS + age (`*.sops.yaml`, reguły w `.sops.yaml`). W klastrze odszyfrowuje je Flux. Klucza prywatnego age nie ma w repo.
+- `talosconfig` i `kubeconfig` są w `.gitignore`.

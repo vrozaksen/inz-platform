@@ -1,0 +1,23 @@
+# Dostępy do klastra
+talosconfig
+kubeconfig
+**/clusterconfig/
+
+# Sekrety lokalne (w repo są tylko zaszyfrowane *.sops.yaml)
+.secrets.env
+*.secret.env
+*.secret.yaml
+*.agekey
+*.key
+*.pem
+secrets.yaml
+.decrypted~*
+
+# Obrazy instalacyjne
+*.iso
+*.raw.xz
+
+# Lokalne
+.private/
+.claude/
+.DS_Store

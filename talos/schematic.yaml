@@ -1,0 +1,10 @@
+---
+# Talos Image Factory schematic for vostro (Dell Vostro SFF, i5-12400).
+# ID: c43979d88ecd7c9881b410e0c5f6c4625062912600a27310ee0db3c98dc4b7fc
+# No SecureBoot. Default kernel args, so CPU mitigations and memory zeroing
+# (init_on_alloc/free) stay on.
+customization:
+  systemExtensions:
+    officialExtensions:
+      - siderolabs/intel-ucode  # CPU microcode
+      - siderolabs/realtek-firmware  # onboard NIC (RTL8111/8168)

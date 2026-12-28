@@ -1,0 +1,21 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: flux-instance
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: flux-instance
+  interval: 1h
+  values:
+    instance:
+      distribution:
+        artifact: oci://ghcr.io/controlplaneio-fluxcd/flux-operator-manifests:v0.62.1
+        version: 2.10.x
+      sync:
+        kind: GitRepository
+        url: https://github.com/vrozaksen/inz-platform.git
+        ref: refs/heads/main
+        path: kubernetes/flux/cluster
+        interval: 5m
