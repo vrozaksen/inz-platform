@@ -97,4 +97,6 @@ check:
             [[ "$tag" == "$version" ]] || { echo "$app: helmfile $version, Flux $tag"; exit 1; }
         done
     # Only what git would commit; the rendered configs hold real secrets and are ignored.
-    git ls-files -z --cached --others --exclude-standard | xargs -0 cat | {{ x }} gitleaks stdin --redact --no-banner
+    git ls-files -z --cached --others --exclude-standard |
+        while IFS= read -r -d '' f; do if [[ -f "$f" ]]; then cat "$f"; fi; done |
+        {{ x }} gitleaks stdin --redact --no-banner
