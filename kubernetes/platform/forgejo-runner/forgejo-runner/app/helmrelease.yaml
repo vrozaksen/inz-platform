@@ -48,7 +48,7 @@ spec:
         automountServiceAccountToken: false
         containers:
           - name: main
-            image: git.inz.vzkn.eu/tekton/tools:afd02d6dce14caf6a864997a2bec0048133f2c8e@sha256:7a053d89c0b90b7001f98e36ec77c156ee02fcd0474c3d5a5f5f6a75b3146e38
+            image: git.inz.vzkn.eu/tekton/tools:38d4f6a3b6d8caab61dc95e2b0d98700b554ab56@sha256:9a782311878b0557d12af4706a8195e014ffbc2df82b751a4747becf4626d761
             resources:
               requests:
                 cpu: 500m
