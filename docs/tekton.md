@@ -150,7 +150,7 @@ clone → build (kaniko) → sbom (Syft) → scan (Trivy) → publish (ORAS, tyl
   Gdy serwer podpisów nie odpowiada, sprawdzenie kończy się błędem. Tu weryfikacja odbywa się raz, przy budowie.
 - **Gdzie jest używany:** w [`.tekton/check.yaml`](../.tekton/check.yaml) i w podzie `mise` Forgejo runnera,
   przypięty po digeście. Po zmianie `.mise.toml` sprawdzenia nadal działają, bo `mise install` dociąga brakujące
-  wersje. Nowy digest wpisuje się w obu miejscach osobnym PR, gdy obraz jest już w rejestrze.
+  wersje. Nowy digest wpisuje w te miejsca osobny pipeline ([niżej](#nowa-wersja-obrazu)).
 - **Dlaczego kaniko:** buduje obraz wewnątrz zwykłego kontenera. Buildah potrzebuje przestrzeni nazw użytkownika
   albo poda `privileged`, a Talos domyślnie blokuje jedno i drugie. Oryginalne kaniko od Google jest porzucone,
   używany jest utrzymywany fork `osscontainertools/kaniko`, przypięty po digeście.
@@ -169,18 +169,40 @@ w rejestrze obok obrazu:
 
 ```sh
 IMAGE=git.inz.vzkn.eu/tekton/tools:<commit>
-cosign verify --key cosign.pub --insecure-ignore-tlog=true "$IMAGE"
-cosign verify-attestation --key cosign.pub --insecure-ignore-tlog=true --type slsaprovenance1 "$IMAGE"
+cosign verify --key cosign.pub --rekor-threshold=0 "$IMAGE"
+cosign verify-attestation --key cosign.pub --rekor-threshold=0 --type slsaprovenance1 "$IMAGE"
 ```
 
 - **Klucze:** publiczny leży w [`cosign.pub`](../cosign.pub), prywatny jest zaszyfrowany w `signing-secrets.sops.yaml`.
   Pipeline'y go nie dostają, używa go tylko kontroler Chains.
 - **Bez publicznego dziennika:** Cosign domyślnie szuka wpisu w Rekorze. Platforma działa w sieci lokalnej
-  i niczego tam nie wysyła, stąd `--insecure-ignore-tlog`.
+  i niczego tam nie wysyła, stąd `--rekor-threshold=0`.
 - **Dostęp do rejestru:** Chains bierze token z ServiceAccount `default` w namespace `ci`. Tekton normalnie wkłada taki
   token także do każdego kroku, dlatego jest to wyłączone (`disable-creds-init`).
 - **Granica zaufania:** podpis mówi, że obraz powstał w tej platformie, a nie że jest bezpieczny. Definicja pipeline'u
   pochodzi z gałęzi PR, więc kto może uruchomić pipeline z własnej gałęzi, może też wytworzyć podpisany obraz.
+
+## Nowa wersja obrazu
+
+[`.tekton/bump-tools.yaml`](../.tekton/bump-tools.yaml) wpisuje do repo digest świeżo zbudowanego obrazu.
+Człowiek tylko scala gotowy PR:
+
+```
+scalenie zmiany w .mise.toml → build-tools → podpis (Chains) → PR z nowym digestem → check → scalenie → Flux
+```
+
+- **Osobny pipeline, a nie krok w `build-tools`:** Chains zapisuje pochodzenie dopiero po zakończeniu całego przebiegu.
+  `bump-tools` rusza od tego samego zdarzenia i co 10 s sprawdza w rejestrze, czy obraz ma już podpis i pochodzenie.
+  Kończy się błędem, gdy budowanie się nie uda albo podpisu nie ma po 18 minutach.
+- **`check` w tym PR to próba nowego obrazu:** Pipelines as Code czyta `.tekton/check.yaml` z gałęzi PR, więc sprawdzenie
+  działa już w nowym obrazie, a Kyverno wcześniej sprawdza jego podpis.
+- **Wdrożenie:** po scaleniu Flux zmienia konfigurację Forgejo runnera. Nowe pipeline'y biorą obraz prosto z repo.
+- **Dlaczego scala człowiek:** Flux wdraża wszystko, co jest na `main`. Pipeline z prawem scalania mógłby wdrożyć zmianę,
+  której nikt nie widział.
+- **Dostęp:** token konta `tekton` dostaje tylko krok `propose`. Commit nie jest podpisany kluczem GPG.
+- **Skrypt:** cała praca jest w [`scripts/bump-tools.sh`](../scripts/bump-tools.sh), więc można ją sprawdzić bez klastra.
+- **Gdy `main` zmieni się przed scaleniem:** Forgejo zablokuje nieaktualny PR. Gałąź trzeba
+  wtedy przenieść na nowy `main` (`git rebase`).
 
 ## Sprawdzanie podpisu przed uruchomieniem
 

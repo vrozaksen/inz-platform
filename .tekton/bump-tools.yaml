@@ -1,0 +1,93 @@
+---
+# Opens a pull request that moves the repo to the image published by build-tools.
+# It starts with build-tools and waits for it: Tekton Chains writes the provenance only
+# after the whole build-tools run ends, so that run cannot do this itself.
+apiVersion: tekton.dev/v1
+kind: PipelineRun
+metadata:
+  name: bump-tools
+  annotations:
+    pipelinesascode.tekton.dev/on-event: "[push]"
+    pipelinesascode.tekton.dev/on-target-branch: "[main]"
+    # The same paths as in build-tools, without a build there is nothing to wait for.
+    pipelinesascode.tekton.dev/on-path-change: "[images/tools/**, .mise.toml, .tekton/build-tools.yaml]"
+spec:
+  params:
+    - name: url
+      value: "{{ repo_url }}"
+    - name: revision
+      value: "{{ revision }}"
+  timeouts:
+    pipeline: 20m
+  pipelineSpec:
+    params:
+      - name: url
+      - name: revision
+    tasks:
+      - name: bump
+        params:
+          - name: url
+            value: $(params.url)
+          - name: revision
+            value: $(params.revision)
+        taskSpec:
+          params:
+            - name: url
+            - name: revision
+          volumes:
+            - name: source
+              emptyDir: {}
+            - name: work
+              emptyDir: {}
+            - name: forgejo-token
+              secret:
+                secretName: inz-platform-forgejo
+                items:
+                  - key: token
+                    path: token
+          stepTemplate:
+            # The previous image, the new one does not exist yet.
+            image: git.inz.vzkn.eu/tekton/tools:afd02d6dce14caf6a864997a2bec0048133f2c8e@sha256:7a053d89c0b90b7001f98e36ec77c156ee02fcd0474c3d5a5f5f6a75b3146e38
+            workingDir: /source
+            env:
+              - name: REPO_URL
+                value: $(params.url)
+              - name: REVISION
+                value: $(params.revision)
+              # Only the tools that a step asks for, not everything that changed in .mise.toml.
+              - name: MISE_EXEC_AUTO_INSTALL
+                value: "false"
+            volumeMounts:
+              - name: source
+                mountPath: /source
+              - name: work
+                mountPath: /work
+          steps:
+            - name: clone
+              script: |
+                #!/usr/bin/env bash
+                set -euo pipefail
+                git clone --quiet "$REPO_URL" .
+                git checkout --quiet "$REVISION"
+            - name: wait
+              script: |
+                #!/usr/bin/env bash
+                set -euo pipefail
+                mise trust --quiet
+                mise install --quiet cosign jq  # the image may have older versions
+                mise exec -- ./scripts/bump-tools.sh wait "$REVISION" /work/image
+            # The only step that gets the token.
+            - name: propose
+              env:
+                - name: TOKEN_FILE
+                  value: /forgejo/token
+              volumeMounts:
+                - name: forgejo-token
+                  mountPath: /forgejo
+                  readOnly: true
+              script: |
+                #!/usr/bin/env bash
+                set -euo pipefail
+                mise trust --quiet
+                mise install --quiet jq
+                mise exec -- ./scripts/bump-tools.sh propose /work/image
