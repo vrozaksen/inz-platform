@@ -1,0 +1,20 @@
+version = "2"
+
+# Passkeys are bound to this name. Changing it makes all of them useless.
+domain = "idm.inz.vzkn.eu"
+origin = "https://idm.inz.vzkn.eu"
+
+bindaddress = "0.0.0.0:8443"
+adminbindpath = "/run/kanidm/admin.sock"
+db_path = "/data/kanidm.db"
+migration_path = "/migrations"
+tls_chain = "/tls/tls.crt"
+tls_key = "/tls/tls.key"
+
+# Requests come through the Gateway, so their source is an address from the pod network.
+[http_client_address_info]
+x-forward-for = ["10.244.0.0/16"]
+
+[online_backup]
+path = "/data/backups"
+schedule = "@daily"  # keeps the last 7

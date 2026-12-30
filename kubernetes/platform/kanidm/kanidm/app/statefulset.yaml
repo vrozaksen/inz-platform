@@ -1,0 +1,96 @@
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: kanidm
+spec:
+  serviceName: kanidm
+  replicas: 1  # SQLite
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: kanidm
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: kanidm
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false  # KANIDM_* variables would be read as settings
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: kanidm
+          image: docker.io/kanidm/server:1.12.4@sha256:d806c9b1ed39ee066b4128afc09d9b5ede5dd815e6b9ee272aef44f21976677f
+          env:
+            - name: KANIDM_CONFIG
+              value: /config/server.toml
+          ports:
+            - name: https
+              containerPort: 8443
+          readinessProbe:
+            httpGet:
+              path: /status
+              port: https
+              scheme: HTTPS
+          livenessProbe:
+            httpGet:
+              path: /status
+              port: https
+              scheme: HTTPS
+            initialDelaySeconds: 30
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - name: config
+              mountPath: /config
+            - name: migrations
+              mountPath: /migrations
+            - name: tls
+              mountPath: /tls
+            - name: run
+              mountPath: /run/kanidm
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: config
+          configMap:
+            name: kanidm-config
+        - name: migrations
+          configMap:
+            name: kanidm-migrations
+        - name: tls
+          projected:
+            defaultMode: 0440
+            sources:
+              - configMap:
+                  name: kanidm-tls
+                  items:
+                    - key: ca.crt
+                      path: tls.crt
+              - secret:
+                  name: kanidm-tls
+        - name: run
+          emptyDir: {}
+  # Not in a separate file on purpose: Flux does not delete a volume that the StatefulSet created.
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 1Gi

@@ -1,0 +1,40 @@
+{
+  id: "aead7921-00db-490d-9c61-aa6eb0a82cdb"
+  assertions: [
+    // Only creates the entries. Kanidm refuses to set "class" again on an existing entry,
+    // so an edited version of this file would not be applied.
+    // Settings are in 10-access.hjson, group members are added by hand.
+    {
+      state: "present"
+      id: "213aed63-fd48-4ae5-b18f-056d313e86df"
+      class: ["group"]
+      name: "platform_admins"
+      description: "Full access to the platform"
+    }
+    {
+      state: "present"
+      id: "5ecd780a-ec00-42a9-b876-edb094203a90"
+      class: ["group"]
+      name: "platform_users"
+      description: "May log in to Forgejo, and to Grafana as a viewer"
+    }
+    {
+      state: "present"
+      id: "099a9e67-88d5-4981-939e-21509293b6ca"
+      class: ["account", "oauth2_resource_server", "oauth2_resource_server_basic"]
+      name: "forgejo"
+      displayname: "Forgejo"
+      oauth2_rs_origin: ["https://git.inz.vzkn.eu/user/oauth2/kanidm/callback"]
+      oauth2_rs_origin_landing: "https://git.inz.vzkn.eu/user/oauth2/kanidm"
+    }
+    {
+      state: "present"
+      id: "5bab79b9-d0a2-4c28-86ff-566eada34029"
+      class: ["account", "oauth2_resource_server", "oauth2_resource_server_basic"]
+      name: "grafana"
+      displayname: "Grafana"
+      oauth2_rs_origin: ["https://grafana.inz.vzkn.eu/login/generic_oauth"]
+      oauth2_rs_origin_landing: "https://grafana.inz.vzkn.eu/login/generic_oauth"
+    }
+  ]
+}

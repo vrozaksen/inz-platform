@@ -1,6 +1,7 @@
 # HTTPS
 
 Platforma ma jeden certyfikat Let's Encrypt dla `*.inz.vzkn.eu`. Odnawia go cert-manager.
+Ruch z Gatewaya do podów nie jest szyfrowany, poza Kanidmem ([opis](logowanie.md)).
 
 ```
 Certificate → cert-manager → wtyczka OVH → rekord TXT w strefie vzkn.eu

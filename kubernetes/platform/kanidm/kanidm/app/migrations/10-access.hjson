@@ -1,0 +1,29 @@
+{
+  id: "e72af8e7-e646-4b9b-8eb9-bab375f67ec0"
+  assertions: [
+    // forgejo
+    {
+      state: "present"
+      id: "099a9e67-88d5-4981-939e-21509293b6ca"
+      oauth2_prefer_short_username: true
+      oauth2_rs_scope_map: [
+        { group: "platform_admins", scopes: ["openid", "profile", "email"] }
+        { group: "platform_users", scopes: ["openid", "profile", "email"] }
+      ]
+    }
+    // grafana
+    {
+      state: "present"
+      id: "5bab79b9-d0a2-4c28-86ff-566eada34029"
+      oauth2_prefer_short_username: true
+      oauth2_rs_scope_map: [
+        { group: "platform_admins", scopes: ["openid", "profile", "email"] }
+        { group: "platform_users", scopes: ["openid", "profile", "email"] }
+      ]
+      oauth2_rs_claim_map: [
+        // ";" makes the claim a JSON array.
+        { claim: "grafana_role", group: "platform_admins", joinChar: ";", values: ["admin"] }
+      ]
+    }
+  ]
+}

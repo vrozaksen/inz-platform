@@ -1,0 +1,19 @@
+---
+# Kanidm does not work without TLS, so the Gateway encrypts this hop too
+# and accepts only the certificate from config/tls.crt.
+# wellKnownCACertificates (public CAs) is not an option: Cilium 1.20.4 ignores it and sends plain HTTP.
+apiVersion: gateway.networking.k8s.io/v1
+kind: BackendTLSPolicy
+metadata:
+  name: kanidm
+spec:
+  targetRefs:
+    - group: ""
+      kind: Service
+      name: kanidm
+  validation:
+    caCertificateRefs:
+      - group: ""
+        kind: ConfigMap
+        name: kanidm-tls
+    hostname: kanidm.kanidm.svc.cluster.local
