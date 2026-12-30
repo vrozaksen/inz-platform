@@ -22,9 +22,27 @@ spec:
     performance:
       disable-ha: true
       replicas: 1
-  # Added later, so its cost can be measured separately.
+  # Archive of finished runs. It outlives the PipelineRuns, which the pruner below deletes.
   result:
-    disabled: true
+    disabled: false
+    # The operator runs PostgreSQL itself and generates its password, so there is no secret here.
+    is_external_db: false
+    auth_disable: false
+    logs_api: true
+    logs_type: File
+    logs_path: /logs
+    logging_pvc_name: tekton-results-logs
+    watcher:
+      logs_api: true  # off by default; without it nothing sends logs to the API
+      disable_storing_incomplete_runs: true  # one write per run, after it ends
+    performance:
+      disable-ha: true
+      replicas: 1
+    options:
+      configMaps:
+        tekton-results-config-results-retention-policy:
+          data:
+            defaultRetention: 180d  # 30 days by default; covers the database, not the log files
   dashboard:
     readonly: true  # there is no login in front of it
   # Single node: one replica, no leader election.

@@ -1,0 +1,21 @@
+---
+# Results accepts only ServiceAccount tokens, and the admin kubeconfig has a certificate.
+# No pod uses this account: `kubectl create token` issues a short-lived token for it.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: tekton-results-reader
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: tekton-results-reader
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: tekton-results-readonly  # installed with Results
+subjects:
+  - kind: ServiceAccount
+    name: tekton-results-reader
+    namespace: tekton-pipelines

@@ -33,6 +33,7 @@ Flux czyta repo z GitHuba, a nie z Forgejo, bo GitHub działa poza klastrem i kl
 | Tekton Pipelines | uruchamia zadania jako pody |
 | Pipelines as Code | odbiera webhook, czyta `.tekton/` z gałęzi PR, tworzy `PipelineRun` i odsyła wynik |
 | Tekton Dashboard | podgląd uruchomień i logów, tylko do odczytu |
+| Tekton Results | archiwum uruchomień i logów, zostaje po usunięciu ich z klastra |
 
 ## Gdzie są pliki
 
@@ -246,6 +247,36 @@ kubectl delete mutatingwebhookconfiguration kyverno-resource-mutating-webhook-cf
 ```
 
 Po scaleniu poprawki: `flux resume kustomization kyverno-policies`.
+
+## Archiwum uruchomień
+
+Co noc `pruner` zostawia w klastrze 50 ostatnich uruchomień, starsze usuwa razem z podami i logami. Tekton Results
+zapisuje je wcześniej, zaraz po zakończeniu: dane uruchomienia w PostgreSQL, logi w plikach na wolumenie
+`tekton-results-logs`.
+
+```sh
+just runs                   # lista: początek, nazwa, wynik, ścieżka logu
+just runs <ścieżka logu>    # log wybranego uruchomienia
+```
+
+- **Podgląd:** Dashboard pokazuje tylko to, co jest jeszcze w klastrze. Archiwum udostępnia API, z którego korzysta
+  `just runs`. API nie jest wystawione poza klaster, a dostęp daje krótkotrwały token konta `tekton-results-reader`.
+- **Baza danych:** PostgreSQL uruchamia operator. Hasło losuje sam i trzyma w sekrecie `tekton-results-postgres`,
+  dlatego nie ma go w repo. Operator nie pozwala zmienić rozmiaru wolumenu ani wersji bazy bez nadpisywania
+  jego ustawień. Przy większej skali lepsza jest osobna baza (`is_external_db`).
+- **Retencja:** raz w tygodniu z bazy znikają uruchomienia starsze niż 180 dni. Plików z logami retencja nie usuwa.
+- **Bez kopii zapasowej:** baza i logi leżą na dysku węzła. Po jego awarii archiwum przepada, platforma działa dalej.
+- **Certyfikat API:** operator wystawia go na rok i nie odnawia. Po tym czasie trzeba usunąć sekret i uruchomić
+  Results ponownie:
+
+```sh
+kubectl -n tekton-pipelines delete secret tekton-results-tls
+kubectl -n tekton-operator rollout restart deployment tekton-operator   # operator tworzy nowy sekret
+kubectl -n tekton-pipelines rollout restart deployment tekton-results-api tekton-results-watcher
+```
+
+- **Wyłączenie Results:** operator usuwa wtedy sekret z hasłem, a wolumen bazy zostaje. Przed ponownym włączeniem
+  trzeba usunąć PVC `postgredb-tekton-results-postgres-0`, inaczej nowe hasło nie będzie pasować do starej bazy.
 
 ## Nowe repo
 

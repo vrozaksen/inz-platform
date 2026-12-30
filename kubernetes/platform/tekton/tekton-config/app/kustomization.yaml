@@ -4,5 +4,7 @@ kind: Kustomization
 resources:
   - ./httproute.yaml
   - ./networkpolicy.yaml
+  - ./results-logs.yaml
+  - ./results-reader.yaml
   - ./signing-secrets.sops.yaml
   - ./tektonconfig.yaml

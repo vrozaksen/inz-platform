@@ -1,0 +1,14 @@
+---
+# Logs of archived runs. The operator mounts this volume but does not create it.
+# Retention removes runs from the database only, the files stay.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: tekton-results-logs
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 1Gi

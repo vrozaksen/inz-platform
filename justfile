@@ -76,6 +76,27 @@ bootstrap-flux:
         --dry-run=client -o yaml | {{ x }} kubectl apply --server-side -f -
     {{ x }} helmfile -f bootstrap/helmfile.yaml -l namespace=flux-system sync
 
+# List archived pipeline runs, newest first. With the last column as argument, print the log of that run
+runs log='':
+    #!/usr/bin/env bash
+    set -euo pipefail
+    {{ x }} kubectl -n tekton-pipelines port-forward svc/tekton-results-api-service 18443:8080 >/dev/null &
+    trap 'kill %1' EXIT
+    token=$({{ x }} kubectl -n tekton-pipelines create token tekton-results-reader --duration 10m)
+    for _ in {1..50}; do (: </dev/tcp/127.0.0.1/18443) 2>/dev/null && break; sleep 0.2; done
+    # The certificate is self-signed. port-forward already goes through the API server over TLS.
+    get() {
+        curl -fsSk -H @<(echo "Authorization: Bearer $token") \
+            -G "https://127.0.0.1:18443/apis/results.tekton.dev/v1alpha2/parents/ci/results/$1" "${@:2}"
+    }
+    log={{ quote(log) }}
+    if [[ -n "$log" ]]; then get "$log"; exit; fi
+    get -/records -d page_size=100 --data-urlencode 'order_by=create_time desc' \
+        --data-urlencode 'filter=data_type == "tekton.dev/v1.PipelineRun"' |
+        {{ x }} jq -r '.records[]? | (.name | sub("^ci/results/"; "") | sub("/records/"; "/logs/")) as $log
+            | .data.value | @base64d | fromjson
+            | [.status.startTime, .metadata.name, .status.conditions[0].reason, $log] | @tsv'
+
 # Check the repo before a commit
 check:
     #!/usr/bin/env bash
