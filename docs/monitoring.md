@@ -22,7 +22,8 @@ z jednego chartu `kube-prometheus-stack`.
 
 ## Logowanie
 
-Użytkownik i hasło do Grafany są w zaszyfrowanym pliku:
+Do Grafany loguje się przez Kanidma ([opis](logowanie.md)). Konto awaryjne działa też bez niego, a jego użytkownik
+i hasło są w zaszyfrowanym pliku:
 
 ```sh
 sops decrypt kubernetes/platform/observability/kube-prometheus-stack/app/secret.sops.yaml

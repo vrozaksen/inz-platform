@@ -100,8 +100,28 @@ spec:
           check_for_updates: false
           check_for_plugin_updates: false
           reporting_enabled: false
+        # The login form stays on, so the local admin works without Kanidm.
+        auth.generic_oauth:
+          enabled: true
+          name: Kanidm
+          client_id: grafana
+          client_secret: $__env{OAUTH_CLIENT_SECRET}
+          auth_url: https://idm.inz.vzkn.eu/ui/oauth2
+          token_url: https://idm.inz.vzkn.eu/oauth2/token
+          api_url: https://idm.inz.vzkn.eu/oauth2/openid/grafana/userinfo
+          scopes: openid profile email
+          use_pkce: true
+          login_attribute_path: preferred_username
+          # Kanidm sends grafana_role only to platform_admins.
+          role_attribute_path: contains(grafana_role || `[]`, 'admin') && 'GrafanaAdmin' || 'Viewer'
+          allow_assign_grafana_admin: true
         server:
           root_url: https://grafana.inz.vzkn.eu
+      envValueFrom:
+        OAUTH_CLIENT_SECRET:
+          secretKeyRef:
+            name: grafana-oauth
+            key: client-secret
       resources:
         requests:
           cpu: 50m
