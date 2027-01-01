@@ -47,7 +47,7 @@ spec:
                     path: token
           stepTemplate:
             # The previous image, the new one does not exist yet.
-            image: git.inz.vzkn.eu/tekton/tools:38d4f6a3b6d8caab61dc95e2b0d98700b554ab56@sha256:9a782311878b0557d12af4706a8195e014ffbc2df82b751a4747becf4626d761
+            image: git.inz.vzkn.eu/tekton/tools:e4127ecce83a2ff3cdd07e7080502e77c6775536@sha256:6f15c0e90933ba5bbc670030f019935a4a0181646e57850b0fa61e9ab1c113c4
             workingDir: /source
             env:
               - name: REPO_URL
