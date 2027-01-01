@@ -46,6 +46,7 @@ kubernetes/platform/
 │   └── tekton-config/            TektonConfig: składniki i ustawienia
 └── ci/                           namespace, w którym działają pipeline'y
     └── inz-platform/app/
+        ├── networkpolicy.yaml    dokąd pipeline może się połączyć
         ├── repository.yaml       połączenie z repo w Forgejo
         ├── registry.sops.yaml    token do rejestru obrazów
         ├── secret.sops.yaml      token Forgejo i sekret webhooka
@@ -58,6 +59,10 @@ w wersji z danego PR. Zmianę pipeline'u można więc sprawdzić w tym samym PR,
 Uruchomienia mają osobny namespace `ci`, więc nie mogą zamontować sekretów z innych namespace'ów, np. hasła
 admina Forgejo. Mogą za to użyć sekretów z `ci`, w tym tokenu do Forgejo. Dlatego token należy do osobnego konta
 `tekton`, które ma dostęp tylko do tego repo.
+
+Pipeline uruchamia kod z PR, zanim ktokolwiek go przejrzy. Dlatego `networkpolicy.yaml` wypuszcza pody z `ci` tylko
+do internetu i do Forgejo. Sieć lokalna, API klastra i pozostałe aplikacje są dla nich niedostępne, także przez
+publiczne adresy `*.inz.vzkn.eu`.
 
 ## Szablon pipeline'u
 

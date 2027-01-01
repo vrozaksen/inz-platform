@@ -1,0 +1,36 @@
+---
+# Pipelines run code from pull requests, before anyone has reviewed it. They reach the
+# internet and Forgejo, but not the LAN, the API server or other pods.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: pipelines
+spec:
+  endpointSelector: {}
+  ingress:
+    - {}  # nothing may connect to a pipeline
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+    # git and the registry. Pipelines use the public address, but the Gateway checks
+    # this policy against the pod behind it.
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: forgejo
+            io.kubernetes.pod.namespace: forgejo
+      toPorts:
+        - ports:
+            - port: "3000"
+              protocol: TCP
+    - toCIDRSet:
+        - cidr: 0.0.0.0/0
+          except:
+            - 10.0.0.0/8
+            - 172.16.0.0/12
+            - 192.168.0.0/16
