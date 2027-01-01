@@ -39,6 +39,7 @@ Flux czyta repo z GitHuba, a nie z Forgejo, bo GitHub działa poza klastrem i kl
 
 ```
 .tekton/                          pipeline'y tego repo
+tasks/                            wspólne kroki, publikowane w rejestrze
 kubernetes/platform/
 ├── tekton/                       instalacja Tektona
 │   ├── tekton-operator/
@@ -105,6 +106,40 @@ Wartość z zewnątrz, np. nazwa gałęzi, nie zostanie wtedy wykonana jako pole
 
 Podział na zadania ma sens, gdy mają działać równolegle albo potrzebują innych zasobów.
 Każde dodatkowe zadanie to kolejny pod do uruchomienia.
+
+## Wspólne kroki
+
+Katalog [`tasks/`](../tasks/) zawiera kroki, z których może korzystać wiele pipeline'ów, także z innych repo.
+Po scaleniu zmiany [`.tekton/publish-tasks.yaml`](../.tekton/publish-tasks.yaml) zapisuje go w rejestrze Forgejo
+jako Tekton Bundle, czyli obraz OCI, w którym zamiast programów są definicje. Pipeline wskazuje krok
+po adresie paczki:
+
+```yaml
+steps:
+  - name: clone
+    ref:
+      resolver: bundles
+      params:
+        - name: bundle
+          value: git.inz.vzkn.eu/tekton/tasks:<commit>@sha256:<digest>
+        - name: kind
+          value: stepaction
+        - name: name
+          value: git-clone
+    params:
+      - name: url
+        value: $(params.url)
+      - name: revision
+        value: $(params.revision)
+```
+
+- **Digest:** zmiana w `tasks/` nie wpływa na istniejące pipeline'y, dopóki ktoś nie wpisze im nowego digestu.
+  Dlatego zmiana kroku i przejście na nią to dwa osobne PR.
+- **Podpis:** Chains podpisuje paczkę tak jak obraz. Tekton tego podpisu nie sprawdza, a Kyverno widzi tylko obrazy
+  podów, więc przed podmianą chroni digest. Podpis można sprawdzić ręcznie:
+  `cosign verify --key cosign.pub --rekor-threshold=0 git.inz.vzkn.eu/tekton/tasks@sha256:<digest>`.
+- **Kto nie używa wspólnego kroku:** `check` i `publish-tasks`, bo muszą działać także wtedy, gdy paczka jest
+  uszkodzona, oraz `build-cpython`, żeby pomiary dało się powtórzyć w tych samych warunkach.
 
 ## Pipeline do pomiarów
 

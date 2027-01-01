@@ -1,0 +1,97 @@
+---
+# Publishes tasks/ as a Tekton bundle: an OCI image whose layers are definitions, not programs.
+apiVersion: tekton.dev/v1
+kind: PipelineRun
+metadata:
+  name: publish-tasks
+  annotations:
+    pipelinesascode.tekton.dev/on-event: "[push]"
+    pipelinesascode.tekton.dev/on-target-branch: "[main]"
+    pipelinesascode.tekton.dev/on-path-change: "[tasks/**, .tekton/publish-tasks.yaml]"
+spec:
+  params:
+    - name: url
+      value: "{{ repo_url }}"
+    - name: revision
+      value: "{{ revision }}"
+  timeouts:
+    pipeline: 10m
+  pipelineSpec:
+    params:
+      - name: url
+      - name: revision
+    tasks:
+      - name: publish
+        params:
+          - name: url
+            value: $(params.url)
+          - name: revision
+            value: $(params.revision)
+        taskSpec:
+          params:
+            - name: url
+            - name: revision
+          results:
+            # The same names as in build-tools, so Tekton Chains signs the bundle too.
+            - name: CHAINS-GIT_URL
+              description: Cloned repository
+            - name: CHAINS-GIT_COMMIT
+              description: Published commit
+            - name: IMAGES
+              description: Published bundle with its digest
+          volumes:
+            - name: source
+              emptyDir: {}
+            - name: registry-auth
+              secret:
+                secretName: inz-platform-registry
+                items:
+                  - key: .dockerconfigjson
+                    path: config.json
+          stepTemplate:
+            image: git.inz.vzkn.eu/tekton/tools:38d4f6a3b6d8caab61dc95e2b0d98700b554ab56@sha256:9a782311878b0557d12af4706a8195e014ffbc2df82b751a4747becf4626d761
+            workingDir: /source
+            volumeMounts:
+              - name: source
+                mountPath: /source
+          steps:
+            # Not the shared step: this pipeline has to work when the bundle does not.
+            - name: clone
+              env:
+                - name: URL
+                  value: $(params.url)
+                - name: REVISION
+                  value: $(params.revision)
+              script: |
+                #!/usr/bin/env bash
+                set -euo pipefail
+                git clone --quiet "$URL" .
+                git checkout --quiet "$REVISION"
+                printf '%s' "$URL" > "$(results.CHAINS-GIT_URL.path)"
+                git rev-parse HEAD | tr -d '\n' > "$(results.CHAINS-GIT_COMMIT.path)"
+            # The only step that gets the registry token.
+            - name: publish
+              env:
+                - name: BUNDLE
+                  value: git.inz.vzkn.eu/tekton/tasks:$(params.revision)
+                - name: DOCKER_CONFIG
+                  value: /registry-auth
+                # Not in .mise.toml: nothing else uses it, so it would only make the tools image bigger.
+                - name: TKN
+                  value: aqua:tektoncd/cli@0.47.1
+              volumeMounts:
+                - name: registry-auth
+                  mountPath: /registry-auth
+                  readOnly: true
+              script: |
+                #!/usr/bin/env bash
+                set -euo pipefail
+                mise trust --quiet
+                mise install --quiet "$TKN"
+                export MISE_EXEC_AUTO_INSTALL=false  # only tkn, nothing from .mise.toml
+                files=()
+                for f in tasks/*.yaml; do files+=(--filenames "$f"); done
+                mise exec "$TKN" -- tkn bundle push "$BUNDLE" "${files[@]}" | tee /tmp/push.log
+                # Without the line break, which Chains would take as a part of the digest.
+                sed -n 's/^Pushed Tekton Bundle to //p' /tmp/push.log | tr -d '\n' > "$(results.IMAGES.path)"
+                test -s "$(results.IMAGES.path)"

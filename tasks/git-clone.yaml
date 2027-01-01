@@ -1,0 +1,38 @@
+---
+# A shared step. publish-tasks puts it in the registry, pipelines take it from there by digest.
+apiVersion: tekton.dev/v1beta1
+kind: StepAction
+metadata:
+  name: git-clone
+spec:
+  description: Clones a repository into /source and checks out one commit.
+  params:
+    - name: url
+      description: Repository to clone
+    - name: revision
+      description: Commit to check out
+    - name: volume
+      description: Volume of the task that receives the files
+      default: source
+  results:
+    - name: url
+      description: Cloned repository
+    - name: commit
+      description: Checked out commit
+  image: docker.io/jdxcode/mise:2026.12.20-debian@sha256:09260194c9656e3a18a3b73a0b1e40a85ed16398c37b4c08fbef54c0810dc196
+  workingDir: /source
+  volumeMounts:
+    - name: $(params.volume)
+      mountPath: /source
+  env:
+    - name: URL
+      value: $(params.url)
+    - name: REVISION
+      value: $(params.revision)
+  script: |
+    #!/usr/bin/env bash
+    set -euo pipefail
+    git clone --quiet "$URL" .
+    git checkout --quiet "$REVISION"
+    printf '%s' "$URL" > "$(step.results.url.path)"
+    git rev-parse HEAD | tr -d '\n' > "$(step.results.commit.path)"
