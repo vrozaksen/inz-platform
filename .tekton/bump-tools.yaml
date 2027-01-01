@@ -64,11 +64,20 @@ spec:
                 mountPath: /work
           steps:
             - name: clone
-              script: |
-                #!/usr/bin/env bash
-                set -euo pipefail
-                git clone --quiet "$REPO_URL" .
-                git checkout --quiet "$REVISION"
+              ref:
+                resolver: bundles
+                params:
+                  - name: bundle
+                    value: git.inz.vzkn.eu/tekton/tasks:c744feac808d9ca35b06b26f58583ac74921dc78@sha256:15bb25c24a135a3f05e2563e0ef73adf90dea7d83f2f4f9fddbe355f96c56322
+                  - name: kind
+                    value: stepaction
+                  - name: name
+                    value: git-clone
+              params:
+                - name: url
+                  value: $(params.url)
+                - name: revision
+                  value: $(params.revision)
             - name: wait
               script: |
                 #!/usr/bin/env bash

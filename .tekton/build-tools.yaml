@@ -44,8 +44,10 @@ spec:
             # and to record the source it was built from.
             - name: CHAINS-GIT_URL
               description: Cloned repository
+              value: $(steps.clone.results.url)
             - name: CHAINS-GIT_COMMIT
               description: Built commit
+              value: $(steps.clone.results.commit)
             - name: IMAGES
               description: Published image with its digest, empty in a pull request
           volumes:
@@ -62,23 +64,20 @@ spec:
                     path: config.json
           steps:
             - name: clone
-              image: docker.io/jdxcode/mise:2026.12.20-debian
-              workingDir: /source
-              volumeMounts:
-                - name: source
-                  mountPath: /source
-              env:
-                - name: URL
+              ref:
+                resolver: bundles
+                params:
+                  - name: bundle
+                    value: git.inz.vzkn.eu/tekton/tasks:c744feac808d9ca35b06b26f58583ac74921dc78@sha256:15bb25c24a135a3f05e2563e0ef73adf90dea7d83f2f4f9fddbe355f96c56322
+                  - name: kind
+                    value: stepaction
+                  - name: name
+                    value: git-clone
+              params:
+                - name: url
                   value: $(params.url)
-                - name: REVISION
+                - name: revision
                   value: $(params.revision)
-              script: |
-                #!/usr/bin/env bash
-                set -euo pipefail
-                git clone --quiet "$URL" .
-                git checkout --quiet "$REVISION"
-                printf '%s' "$URL" > "$(results.CHAINS-GIT_URL.path)"
-                git rev-parse HEAD | tr -d '\n' > "$(results.CHAINS-GIT_COMMIT.path)"
             # kaniko builds inside its own container, without user namespaces or a privileged
             # pod. Buildah needs one of them and Talos blocks both by default.
             - name: build
